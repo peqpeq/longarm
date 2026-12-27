@@ -1,7 +1,7 @@
 """The sidebar list of the network: a computer opens on a click, every device can be removed."""
 import json, time
 
-from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtCore import QSize, Qt, QTimer
 from PyQt6.QtWidgets import QHBoxLayout, QMessageBox, QVBoxLayout, QWidget
 
 import system
@@ -52,6 +52,7 @@ class Row(QWidget):
     def __init__(self, member, state, online, owner):
         super().__init__()
         self.member, self.owner = member, owner
+        # the dialogs run after the click is over, and belong to the list: a row is rebuilt while they are open
         line = QHBoxLayout(self)
         line.setContentsMargins(0, 0, 0, 0)
         line.setSpacing(6)
@@ -67,13 +68,13 @@ class Row(QWidget):
         names.addWidget(label(state, "online" if online else "muted"))
         line.addLayout(names, 1)
         if member["kind"] == "phone":
-            find = button("", self.find, "close")
+            find = button("", lambda: QTimer.singleShot(0, lambda: owner.find(member)), "close")
             find.setIcon(icon("bell"))
             find.setToolTip(t("Find device"))
             find.setFixedWidth(24)
             find.setStyleSheet("padding: 4px 0;")
             line.addWidget(find)
-        drop = button("✕", self.remove, "close")
+        drop = button("✕", lambda: QTimer.singleShot(0, lambda: owner.remove(member)), "close")
         drop.setFixedWidth(20)
         drop.setStyleSheet("padding: 4px 0;")
         line.addWidget(drop)
@@ -83,27 +84,6 @@ class Row(QWidget):
     def mousePressEvent(self, _):
         if self.member["kind"] == "computer":
             self.owner.chosen(self.member)
-
-    def find(self):
-        ident = self.member["id"]
-        ring.call(ident)
-        if not ring.listening(ident):
-            QMessageBox.information(self, "longarm", t("The phone is not listening. On the phone open the settings of longarm "
-                                                       "and switch on “Ring when the computer asks”; Tailscale has to be on."))
-            return
-        box = QMessageBox(QMessageBox.Icon.Information, "longarm", t("The phone should be ringing now."), parent=self.window())
-        stop = box.addButton(t("Stop ringing"), QMessageBox.ButtonRole.AcceptRole)
-        box.addButton(t("Close"), QMessageBox.ButtonRole.RejectRole)
-        box.exec()
-        if box.clickedButton() == stop:
-            ring.stop(ident)
-
-    def remove(self):
-        question = t("Remove “{}” from the network?", self.member["name"])
-        if QMessageBox.question(self, "longarm", question) == QMessageBox.StandardButton.Yes:
-            net.remove(self.member["id"])
-            net.sync_soon()
-            self.owner.refresh()
 
 
 class Devices(QWidget):
@@ -127,3 +107,24 @@ class Devices(QWidget):
             self.column.addWidget(label(t("No devices yet"), "muted"))
         for member, state, online in found[:7]:
             self.column.addWidget(Row(member, state, online, self))
+
+    def find(self, member):
+        ident = member["id"]
+        ring.call(ident)
+        if not ring.listening(ident):
+            QMessageBox.information(self, "longarm", t("The phone is not listening. On the phone open the settings of longarm "
+                                                       "and switch on “Ring when the computer asks”; Tailscale has to be on."))
+            return
+        box = QMessageBox(QMessageBox.Icon.Information, "longarm", t("The phone should be ringing now."), parent=self.window())
+        stop = box.addButton(t("Stop ringing"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(t("Close"), QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() == stop:
+            ring.stop(ident)
+
+    def remove(self, member):
+        question = t("Remove “{}” from the network?", member["name"])
+        if QMessageBox.question(self, "longarm", question) == QMessageBox.StandardButton.Yes:
+            net.remove(member["id"])
+            net.sync_soon()
+            self.refresh()
