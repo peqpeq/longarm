@@ -39,7 +39,7 @@ public class Main extends Activity {
     private LinearLayout[] hosts;
     private TextView[] hostState, dots;
     private LinearLayout root;
-    private View switcher, nav, lockView;
+    private View switcher, nav, lockView, offline;
     private long leftAt;
     private Runnable pending;
     private boolean askOnFocus;
@@ -79,6 +79,8 @@ public class Main extends Activity {
 
         switcher = header();
         root.addView(switcher, ui.lp(-1, -2, 0, 0, 0, 0, 10));
+        offline = offlineNotice();
+        root.addView(offline, ui.lp(-1, -2, 0, 0, 0, 0, 10));
 
         pages = new Page[]{chat = new ChatPage(this), remote = new RemotePage(this), screen = new ScreenPage(this),
             windows = new WindowsPage(this), exchange = new ExchangePage(this)};
@@ -117,6 +119,19 @@ public class Main extends Activity {
         header.addView(top, ui.lp(-1, -2, 0, 0, 0, 0, 8));
         header.addView(hostSwitcher());
         return header;
+    }
+
+    /** Shown while Tailscale is off: nothing can be reached without it. */
+    private View offlineNotice() {
+        LinearLayout notice = ui.column();
+        notice.setBackground(ui.shape(Ui.TILE, 20, 0xFFFF5A67));
+        notice.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
+        TextView why = ui.text("Tailscale выключен. Без него компьютеры не видны: включите его.", 14, Ui.TEXT);
+        why.setGravity(Gravity.CENTER);
+        notice.addView(why, ui.lp(-1, -2, 0, 0, 0, 0, 10));
+        notice.addView(ui.button("Включить Tailscale", Ui.PICKED, () -> Tailscale.open(this)), ui.lp(-1, -2, 0, 0, 0, 0, 0));
+        notice.setVisibility(View.GONE);
+        return notice;
     }
 
     private View hostSwitcher() {
@@ -238,6 +253,7 @@ public class Main extends Activity {
 
     void setFullscreen(boolean on) {
         switcher.setVisibility(on ? View.GONE : View.VISIBLE);
+        offline.setVisibility(on || Tailscale.on() ? View.GONE : View.VISIBLE);
         nav.setVisibility(on ? View.GONE : View.VISIBLE);
         int side = on ? 0 : ui.dp(12), edge = on ? 0 : ui.dp(8);
         root.setPadding(side, edge, side, edge);
@@ -267,9 +283,7 @@ public class Main extends Activity {
         super.onResume();
         resumed = true;
         // the computers are only visible over Tailscale: ask it to connect (no-op when already connected)
-        sendBroadcast(new Intent("com.tailscale.ipn.CONNECT_VPN")
-            .setClassName("com.tailscale.ipn", "com.tailscale.ipn.IPNReceiver")
-            .addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES));
+        Tailscale.connect(this);
         lockView.setVisibility(locked ? View.VISIBLE : View.GONE);
         // a fingerprint request made before the window has focus gets dropped by the system, and on some
         // phones it then blocks every later one until a reboot
@@ -373,6 +387,7 @@ public class Main extends Activity {
     /** Both computers: the online dots on top and the pages for the selected one. */
     void refresh() {
         if (locked) return;
+        offline.setVisibility(screen.isFull() || Tailscale.on() ? View.GONE : View.VISIBLE);
         for (int i = 0; i < hosts.length; i++) {
             final int h = i;
             new Thread(() -> {

@@ -76,7 +76,7 @@ public class Remote extends AppWidgetProvider {
             toggle(v, R.id.w_mon, mon ? R.drawable.ic_mon_on : R.drawable.ic_mon_off, !mon);
             toggle(v, R.id.w_lock, R.drawable.ic_lock, locked);
         } else {
-            v.setTextViewText(R.id.media, blocked ? "Доступ закрыт на компьютере" : "…".equals(note) ? "Обновляю…" : "Не в сети");
+            v.setTextViewText(R.id.media, blocked ? "Доступ закрыт на компьютере" : !Tailscale.on() ? "Включите Tailscale" : "…".equals(note) ? "Обновляю…" : "Не в сети");
         }
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         for (int k = 0; k < BUTTONS.length; k++)

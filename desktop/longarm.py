@@ -65,9 +65,13 @@ class Sidebar(QWidget):
 
     def refresh(self):
         active = system.active()
+        self.network = network = tailscale.state()
         phone = ("доступ закрыт" if system.blocked()
                  else "телефон привязан" if Path(config.PHONE_KEY).exists() else "телефон не привязан")
-        self.state.setText(("● Служба работает" if active else "○ Служба остановлена") + "\n" + phone)
+        lines = ["● Служба работает" if active else "○ Служба остановлена", phone]
+        if network != "ready":
+            lines.append("○ Tailscale выключен" if network != "missing" else "○ Tailscale не установлен")
+        self.state.setText("\n".join(lines))
 
 
 class Window(QWidget):
@@ -94,6 +98,7 @@ class Window(QWidget):
         self.setMinimumSize(900, 600)
         self.resize(1040, 720)
         self.refresh()
+        self.seen = self.side.network      # at start main() shows the help itself
         timer = QTimer(self)
         timer.timeout.connect(self.refresh)
         timer.start(3000)
@@ -110,6 +115,11 @@ class Window(QWidget):
     def refresh(self):
         for section in self.live:
             section.refresh()
+        # switched off while the app is open: ask to switch it back on, once
+        if getattr(self, "seen", None) == "ready" and self.side.network != "ready":
+            self.tailscale.open()
+        if hasattr(self, "seen"):
+            self.seen = self.side.network
 
 
 def main():
