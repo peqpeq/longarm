@@ -85,10 +85,18 @@ class Row(QWidget):
             self.owner.chosen(self.member)
 
     def find(self):
-        ring.call(self.member["id"])
-        QMessageBox.information(self, "longarm", t("The phone should be ringing now.") if ring.listening(self.member["id"]) else
-                                t("The phone is not listening. On the phone open the settings of longarm and switch on "
-                                  "“Ring when the computer asks”; Tailscale has to be on."))
+        ident = self.member["id"]
+        ring.call(ident)
+        if not ring.listening(ident):
+            QMessageBox.information(self, "longarm", t("The phone is not listening. On the phone open the settings of longarm "
+                                                       "and switch on “Ring when the computer asks”; Tailscale has to be on."))
+            return
+        box = QMessageBox(QMessageBox.Icon.Information, "longarm", t("The phone should be ringing now."), parent=self.window())
+        stop = box.addButton(t("Stop ringing"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(t("Close"), QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() == stop:
+            ring.stop(ident)
 
     def remove(self):
         question = t("Remove “{}” from the network?", self.member["name"])

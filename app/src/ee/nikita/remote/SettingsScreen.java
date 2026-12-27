@@ -63,8 +63,17 @@ final class SettingsScreen extends Dialog {
                 if (next && android.os.Build.VERSION.SDK_INT >= 33)
                     app.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 0);
                 Finder.enable(app, next);
+                if (next && !app.getSystemService(android.app.NotificationManager.class).isNotificationPolicyAccessGranted()) {
+                    app.say(L.t("Allow longarm to lift “Do not disturb” while it rings"));
+                    app.startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
+                }
                 paint();
             }));
+        if (Finder.enabled(app) && !app.getSystemService(android.app.NotificationManager.class).isNotificationPolicyAccessGranted()) {
+            find.addView(ui.button(L.t("Allow ringing during “Do not disturb”"), Ui.TILE,
+                () -> app.startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))),
+                ui.lp(-1, -2, 0, 0, 12, 0, 0));
+        }
 
         LinearLayout computers = card(all, L.t("Computers"));
         for (int i = 0; i < Config.count(app); i++) {

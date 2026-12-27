@@ -29,18 +29,22 @@ def call(member):
     touch(mark("ring", member))
 
 
+def stop(member):
+    touch(mark("stop", member))
+
+
 def listening(member):
     return time.time() - changed(mark("listen", member)) < HOLD + 20
 
 
 def wait(member, since):
-    """Held until somebody calls; the answer is the time of the call, or 0."""
+    """Held until somebody calls or takes the call back; the answer names which and when."""
     deadline = time.time() + HOLD
     while True:
         touch(mark("listen", member))
-        asked = changed(mark("ring", member))
-        if asked > since and time.time() - asked < FRESH:
-            return {"ring": asked}
+        at, kind = max((changed(mark(kind, member)), kind) for kind in ("ring", "stop"))
+        if at > since and time.time() - at < FRESH:
+            return {kind: at}
         if time.time() > deadline:
-            return {"ring": 0}
+            return {}
         time.sleep(1)
