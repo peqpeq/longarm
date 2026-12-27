@@ -3,41 +3,49 @@ package ee.nikita.remote;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.text.TextUtils;
 import android.view.*;
 import android.view.inputmethod.EditorInfo;
 import android.widget.*;
 import java.net.ConnectException;
 import java.net.HttpURLConnection;
+import java.util.HashMap;
+import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Free text commands. The history is kept on the phone. */
+/** Free text commands, in several conversations side by side. They are kept on the computer. */
 final class ChatPage extends Page {
     private static final String[] SUGGESTIONS = {"Выключи мониторы", "Что на экране?", "Пауза", "Включи музыку",
         "Переключи звук", "Сверни всё", "Выключи подсветку", "Включи ночной свет", "Заблокируй комп"};
 
-    private final LinearLayout root, messages;
+    private final LinearLayout root, sessions, messages;
     private final ScrollView scroll;
     private final EditText input;
-    private TextView thinking, spent;
+    private final TextView spent;
+    private final Map<String, String> waiting = new HashMap<>();      // chat -> the question being answered
+    private JSONArray list = new JSONArray();
+    private String current, shown = "";
 
     ChatPage(Main app) {
         super(app);
+        current = prefs().getString("chat-id", "");
         root = ui.column();
-        LinearLayout head = ui.line();
-        spent = ui.text("Напишите или скажите", 13, Ui.MUTED);
+
+        sessions = ui.line();
+        HorizontalScrollView tabs = new HorizontalScrollView(app);
+        tabs.setHorizontalScrollBarEnabled(false);
+        tabs.addView(sessions);
+        root.addView(tabs);
+        paintSessions();
+
+        spent = ui.text("Напишите или скажите", 12, Ui.MUTED);
         spent.setOnClickListener(x -> usageDetails());
-        head.addView(spent, ui.lp(0, -2, 1, 6, 0, 0, 0));
-        TextView fresh = ui.text("Новый разговор", 13, Ui.ACCENT);
-        fresh.setPadding(ui.dp(10), ui.dp(6), ui.dp(6), ui.dp(6));
-        fresh.setOnClickListener(x -> reset());
-        head.addView(fresh);
-        root.addView(head);
+        root.addView(spent, ui.lp(-1, -2, 0, 6, 6, 0, 0));
 
         messages = ui.column();
         scroll = ui.scroll(messages);
         root.addView(scroll, ui.lp(-1, 0, 1, 0, 4, 0, 6));
-        restore();
 
         LinearLayout chips = ui.line();
         for (String q : SUGGESTIONS) {
@@ -64,6 +72,8 @@ final class ChatPage extends Page {
 
     @Override View view() { return root; }
 
+    @Override void onShow() { load(); }
+
     void focus() { app.showKeyboard(input, 250); }
 
     void dictated(String text) {
@@ -75,37 +85,45 @@ final class ChatPage extends Page {
         if (submit(input.getText().toString())) input.setText("");
     }
 
-    /** False when there is nothing to send or the previous request is still running. */
+    /** False when there is nothing to send or this chat is still waiting for an answer. */
     boolean submit(String text) {
         String q = text.trim();
-        if (q.isEmpty() || thinking != null) return false;
+        final String asked = current;
+        if (q.isEmpty() || waiting.containsKey(asked)) return false;
+        waiting.put(asked, q);
         bubble(q, true);
-        keep(q, true);
-        final TextView wait = thinking = bubble("думаю…", false);
+        final TextView wait = bubble("думаю…", false);
         final String chosen = Config.get(app, app.host).id;
         new Thread(() -> {
             JSONObject got = null;
             String error = null;
             try {
-                JSONObject request = new JSONObject().put("text", q).put("host", chosen);
+                JSONObject request = new JSONObject().put("text", q).put("host", chosen).put("chat", asked);
                 got = brain("/ask", request, 130000);
             } catch (Exception e) { error = Api.explain(e); }
             final JSONObject reply = got;
             final String failed = error;
-            app.runOnUiThread(() -> answer(wait, reply, failed));
+            app.runOnUiThread(() -> answer(asked, wait, reply, failed));
         }).start();
         return true;
     }
 
-    private void answer(TextView wait, JSONObject r, String failed) {
+    private void answer(String asked, TextView wait, JSONObject r, String failed) {
+        waiting.remove(asked);
+        boolean here = asked.equals(current);
         String reply = r == null ? failed : r.optString("reply");
-        int tokens = r == null ? 0 : r.optInt("tokens");
-        wait.setText(tokens > 0 ? reply + "\n\n" + number(tokens) + " токенов" : reply);
-        thinking = null;
-        keep(reply, false);
-        app.screen.note(reply, 8000);
-        toBottom();
+        if (r != null && here) choose(r.optString("chat", asked));      // the first message creates the chat
+        if (here) {
+            int tokens = r == null ? 0 : r.optInt("tokens");
+            wait.setText(withTokens(reply, tokens));
+            app.screen.note(reply, 8000);
+            toBottom();
+        } else {
+            app.say("Ответ готов в другом чате");
+        }
         if (r == null) return;
+        shown = "";
+        load();
         String shot = r.optString("screen");
         if (app.page != Main.SCREEN && Config.indexOf(app, shot) >= 0) screenshot(Config.indexOf(app, shot));
         JSONArray confirm = r.optJSONArray("confirm");
@@ -117,6 +135,126 @@ final class ChatPage extends Page {
         }
     }
 
+    private static String withTokens(String text, int tokens) {
+        return tokens > 0 ? text + "\n\n" + number(tokens) + " токенов" : text;
+    }
+
+    // ---------- sessions ----------
+
+    private void choose(String id) {
+        current = id;
+        prefs().edit().putString("chat-id", id).apply();
+    }
+
+    /** The list of chats and the messages of the current one. */
+    void load() {
+        if (app.locked) return;
+        new Thread(() -> {
+            try {
+                JSONArray chats = brain("/chats", null, 6000).getJSONArray("chats");
+                app.runOnUiThread(() -> {
+                    list = chats;
+                    if (!current.isEmpty() && find(current) == null) { choose(""); shown = ""; }
+                    if (current.isEmpty() && list.length() > 0 && !waiting.containsKey("")) {
+                        choose(list.optJSONObject(list.length() - 1).optString("id"));
+                    }
+                    paintSessions();
+                    loadMessages(current);
+                });
+            } catch (Exception ignored) { }      // offline: the header already says so
+        }).start();
+    }
+
+    private void loadMessages(String id) {
+        if (id.isEmpty()) {
+            if (!waiting.containsKey("")) { messages.removeAllViews(); shown = ""; }
+            return;
+        }
+        new Thread(() -> {
+            try {
+                JSONArray all = brain("/chat?id=" + id, null, 6000).getJSONArray("messages");
+                app.runOnUiThread(() -> show(id, all));
+            } catch (Exception ignored) { }
+        }).start();
+    }
+
+    private void show(String id, JSONArray all) {
+        String key = id + all + waiting.get(id);
+        if (!id.equals(current) || key.equals(shown)) return;      // redrawing would drop screenshots
+        shown = key;
+        messages.removeAllViews();
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject m = all.optJSONObject(i);
+            bubble(withTokens(m.optString("text"), m.optInt("tokens")), m.optBoolean("me"));
+        }
+        if (waiting.containsKey(id)) {
+            bubble(waiting.get(id), true);
+            bubble("думаю…", false);
+        }
+    }
+
+    private JSONObject find(String id) {
+        for (int i = 0; i < list.length(); i++) {
+            if (list.optJSONObject(i).optString("id").equals(id)) return list.optJSONObject(i);
+        }
+        return null;
+    }
+
+    private void paintSessions() {
+        sessions.removeAllViews();
+        sessions.addView(chip("＋", false, this::create), ui.lp(-2, -2, 0, 0, 0, 6, 0));
+        for (int i = list.length() - 1; i >= 0; i--) {
+            JSONObject c = list.optJSONObject(i);
+            String id = c.optString("id");
+            boolean active = id.equals(current);
+            TextView title = chip(c.optString("title"), active, () -> open(id));
+            title.setMaxWidth(ui.dp(170));
+            title.setSingleLine(true);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            sessions.addView(title, ui.lp(-2, -2, 0, 0, 0, active ? 2 : 6, 0));
+            if (active) sessions.addView(chip("✕", false, () -> askToClose(c)), ui.lp(-2, -2, 0, 0, 0, 6, 0));
+        }
+    }
+
+    private TextView chip(String text, boolean active, Runnable r) {
+        TextView t = ui.button(text, Ui.TILE, r);
+        t.setPadding(ui.dp(14), ui.dp(7), ui.dp(14), ui.dp(7));
+        if (active) t.setBackground(ui.shape(Ui.PICKED, 24, Ui.ACCENT));
+        return t;
+    }
+
+    private void open(String id) {
+        if (id.equals(current)) return;
+        choose(id);
+        shown = "";
+        messages.removeAllViews();
+        paintSessions();
+        loadMessages(id);
+    }
+
+    private void create() {
+        new Thread(() -> {
+            try {
+                String id = brain("/new-chat", new JSONObject(), 6000).getString("chat");
+                app.runOnUiThread(() -> { choose(id); shown = ""; messages.removeAllViews(); load(); });
+            } catch (Exception e) { app.runOnUiThread(() -> app.say(Api.explain(e))); }
+        }).start();
+    }
+
+    private void askToClose(JSONObject c) {
+        ui.ask("Закрыть чат «" + c.optString("title") + "»?", new String[]{"Отмена", "Закрыть"}, Ui.ACCENT, null,
+            () -> close(c.optString("id")));
+    }
+
+    private void close(String id) {
+        new Thread(() -> {
+            try {
+                brain("/close-chat", new JSONObject().put("chat", id), 6000);
+                app.runOnUiThread(() -> { choose(""); shown = ""; messages.removeAllViews(); load(); });
+            } catch (Exception e) { app.runOnUiThread(() -> app.say(Api.explain(e))); }
+        }).start();
+    }
+
     /** The first computer runs the chat; the next ones step in when it cannot be reached. */
     private JSONObject brain(String path, JSONObject body, int readMs) throws Exception {
         for (int h = 0; ; h++) {
@@ -124,6 +262,8 @@ final class ChatPage extends Page {
             catch (ConnectException e) { if (h + 1 >= Config.count(app)) throw e; }
         }
     }
+
+    // ---------- statistics ----------
 
     private static String number(long n) { return String.format(java.util.Locale.forLanguageTag("ru"), "%,d", n); }
 
@@ -136,6 +276,7 @@ final class ChatPage extends Page {
 
     private static String period(String name, JSONObject p) {
         return name + ": " + number(p.optLong("tokens")) + " токенов, запросов " + p.optInt("requests")
+            + ", бесплатных команд " + p.optInt("quick")
             + String.format(java.util.Locale.US, ", ≈$%.2f", p.optDouble("cost"));
     }
 
@@ -149,6 +290,8 @@ final class ChatPage extends Page {
             } catch (Exception e) { app.runOnUiThread(() -> app.say(Api.explain(e))); }
         }).start();
     }
+
+    // ---------- screenshots and bubbles ----------
 
     private void screenshot(int h) {
         new Thread(() -> {
@@ -192,30 +335,4 @@ final class ChatPage extends Page {
     }
 
     private SharedPreferences prefs() { return app.getSharedPreferences("s", 0); }
-
-    private void restore() {
-        try {
-            JSONArray old = new JSONArray(prefs().getString("chat", "[]"));
-            for (int i = 0; i < old.length(); i++) bubble(old.getJSONObject(i).getString("t"), old.getJSONObject(i).getBoolean("me"));
-        } catch (Exception ignored) { }
-    }
-
-    private void keep(String s, boolean me) {
-        try {
-            JSONArray all = new JSONArray(prefs().getString("chat", "[]"));
-            all.put(new JSONObject().put("t", s).put("me", me));
-            while (all.length() > 40) all.remove(0);
-            prefs().edit().putString("chat", all.toString()).apply();
-        } catch (Exception ignored) { }
-    }
-
-    private void reset() {
-        messages.removeAllViews();
-        thinking = null;
-        prefs().edit().remove("chat").apply();
-        new Thread(() -> {
-            try { brain("/new-chat", new JSONObject(), 5000); }
-            catch (Exception e) { app.runOnUiThread(() -> app.say(Api.explain(e))); }
-        }).start();
-    }
 }

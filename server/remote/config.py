@@ -1,5 +1,5 @@
 """Paths and user settings. Settings live in config.json and are re-read on every use."""
-import json, os, socket
+import json, os, shutil, socket
 
 os.environ.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
 os.environ.setdefault("DBUS_SESSION_BUS_ADDRESS", f"unix:path={os.environ['XDG_RUNTIME_DIR']}/bus")
@@ -12,18 +12,19 @@ TOKEN_FILE = CONFIG_DIR + "/token"
 PHONE_KEY = CONFIG_DIR + "/phone.pub"
 BLOCK = CONFIG_DIR + "/blocked"      # while this file exists the phone is shut out
 CACHE_DIR = os.path.expanduser("~/.cache/phone-remote")
-CLAUDE = os.path.expanduser("~/.local/bin/claude")
+CLAUDE = shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
 
 SINK = "@DEFAULT_AUDIO_SINK@"
 SOURCE = "@DEFAULT_AUDIO_SOURCE@"
 
-FEATURES = ("screen", "input", "clipboard", "files", "power", "chat")
+FEATURES = ("screen", "input", "clipboard", "files", "power", "chat", "notifications")
 AGENTS = ("claude", "ollama", "command", "none")
 DEFAULTS = {
     "id": socket.gethostname(),      # the phone signs requests for this id
     "name": socket.gethostname(),
     "computers": [],                 # the other computers: id, name, address, mac, token (empty = same token)
     "downloads": "~/Downloads/phone",
+    "notify_text": True,             # show the message itself, not only who wrote
     "agent": "claude",               # who answers what the quick rules do not understand
     "chat_model": "sonnet",
     "agent_command": "",             # for agent "command": reads the prompt on stdin, prints the answer

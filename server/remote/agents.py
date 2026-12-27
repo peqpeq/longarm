@@ -6,14 +6,11 @@ from .config import CACHE_DIR, CLAUDE, settings
 
 
 class Session:
-    """One running conversation."""
+    """State of one conversation, as the chat stores it."""
 
-    def __init__(self):
-        self.reset()
-
-    def reset(self):
-        self.claude_id = None
-        self.history = []        # (user message, answer) for agents that keep no state themselves
+    def __init__(self, claude_id=None, history=()):
+        self.claude_id = claude_id
+        self.history = [list(pair) for pair in history]      # (user message, answer) for stateless agents
 
 
 def claude(session, system, message):
@@ -24,7 +21,7 @@ def claude(session, system, message):
         args += ["--resume", session.claude_id]
     r = subprocess.run(args, input=message, cwd=CACHE_DIR, capture_output=True, text=True, timeout=110)
     out = json.loads(r.stdout)
-    tokens = usage.record_claude(out)
+    tokens = usage.record_claude(out, settings()["chat_model"])
     if out.get("is_error"):
         session.claude_id = None
         raise ValueError(str(out.get("result"))[:200])
@@ -42,7 +39,7 @@ def ollama(session, system, message):
                                      {"Content-Type": "application/json"})
     out = json.load(urllib.request.urlopen(request, timeout=110))
     tokens = (out.get("prompt_eval_count") or 0) + (out.get("eval_count") or 0)
-    usage.record(tokens)
+    usage.record(tokens, model=body["model"])
     return out["message"]["content"], tokens
 
 

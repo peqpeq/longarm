@@ -49,6 +49,11 @@ public class Main extends Activity {
         ui = new Ui(this);
         security = new Security(this);
         int count = Config.count(this);
+        if (count == 0) {                 // nothing connected yet
+            startActivity(new Intent(this, Setup.class));
+            finish();
+            return;
+        }
         isLocked = new boolean[count];
         monitorsOn = new boolean[count];
         java.util.Arrays.fill(monitorsOn, true);
@@ -101,7 +106,14 @@ public class Main extends Activity {
         logo.setImageResource(R.drawable.logo);
         brand.addView(logo, ui.lp(30, 21, 0, 0, 0, 8, 0));
         brand.addView(ui.wordmark(), ui.lp(75, 20, 0, 0, 0, 0, 0));
-        header.addView(brand, ui.lp(-1, -2, 0, 0, 0, 0, 8));
+        FrameLayout top = new FrameLayout(this);
+        top.addView(brand, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+        TextView settings = ui.text("⚙", 20, Ui.MUTED);
+        settings.setContentDescription("Настройки");
+        settings.setPadding(ui.dp(12), 0, ui.dp(8), 0);
+        settings.setOnClickListener(x -> Menu.open(this));
+        top.addView(settings, new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.CENTER_VERTICAL));
+        header.addView(top, ui.lp(-1, -2, 0, 0, 0, 0, 8));
         header.addView(hostSwitcher());
         return header;
     }
@@ -282,6 +294,7 @@ public class Main extends Activity {
         if (r != null) r.run();
         refresh();
         screen.updateLive();
+        chat.load();
     }
 
     private void tick() {

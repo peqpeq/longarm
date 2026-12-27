@@ -12,7 +12,7 @@ public class Remote extends AppWidgetProvider {
 
     static final int[] SCALE = {R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7, R.id.s8, R.id.s9};
 
-    static int host(Context c) { return c.getSharedPreferences("w", 0).getInt("host", 0) % Config.count(c); }
+    static int host(Context c) { return c.getSharedPreferences("w", 0).getInt("host", 0) % Math.max(Config.count(c), 1); }
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         render(c, host(c), null, "…");
@@ -36,6 +36,7 @@ public class Remote extends AppWidgetProvider {
     }
 
     static void fetch(Context c, String path) {
+        if (Config.count(c) == 0) return;
         int h = host(c);
         if (path.isEmpty()) path = c.getSharedPreferences("w", 0).getBoolean("mon" + h, true) ? "/monitors-off" : "/monitors-on";
         try {
@@ -55,7 +56,7 @@ public class Remote extends AppWidgetProvider {
     static void render(Context c, int h, JSONObject s) { render(c, h, s, s == null ? "не в сети" : null); }
 
     static void render(Context c, int h, JSONObject s, String note) {
-        if (h != host(c)) return;
+        if (h != host(c) || h >= Config.count(c)) return;
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         int[] ids = m.getAppWidgetIds(new ComponentName(c, Remote.class));
         if (ids.length == 0) return;

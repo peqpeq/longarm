@@ -1,0 +1,48 @@
+# Build from a clone of the repository:  cd packaging/arch && makepkg -si
+pkgname=longarm
+pkgver=16.0
+pkgrel=1
+pkgdesc="Control your Linux PC from an Android phone"
+arch=(any)
+url="https://github.com/peqpeq/longarm"
+license=(MIT)
+depends=(python python-pyqt6 python-gobject gstreamer gst-plugins-base-libs gst-plugins-bad gst-plugin-pipewire
+         ffmpeg openssl tailscale libnotify wireplumber pipewire-pulse kscreen spectacle qrencode)
+optdepends=('android-tools: install the phone app over USB'
+            'yt-dlp: play videos by name'
+            'mpv: play videos by name'
+            'ddcutil: monitor brightness')
+
+package() {
+    local root="$startdir/../.." lib="$pkgdir/usr/lib/longarm"
+    install -d "$lib/app/res/font" "$lib/app/res/drawable-nodpi" "$lib/art"
+    cp -r "$root/server" "$root/desktop" "$lib/"
+    find "$lib" -name __pycache__ -prune -exec rm -r {} +
+    rm "$lib/desktop/install.sh" "$lib/server/phone-remote.service"
+    install -m644 "$root/app/res/font/inter.ttf" "$lib/app/res/font/"
+    install -m644 "$root/app/res/drawable-nodpi/wordmark.png" "$lib/app/res/drawable-nodpi/"
+    install -m644 "$root/art/logo.svg" "$lib/art/"
+    # the phone app holds no secrets; it is included when it was built (sh app/build.sh)
+    if [ -f "$root/app/build/remote.apk" ]; then
+        install -m644 "$root/app/build/remote.apk" "$lib/longarm.apk"
+    fi
+
+    install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/user/phone-remote.service" \
+        < <(sed 's|@ROOT@|/usr/lib/longarm|' "$root/server/phone-remote.service")
+    install -Dm755 /dev/stdin "$pkgdir/usr/bin/longarm" <<'RUN'
+#!/bin/sh
+exec python3 /usr/lib/longarm/desktop/longarm.py "$@"
+RUN
+    install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/longarm.desktop" <<'ENTRY'
+[Desktop Entry]
+Type=Application
+Name=longarm
+Comment=Your PC. Within reach.
+Exec=longarm
+Icon=longarm
+Categories=Utility;RemoteAccess;Network;
+ENTRY
+    install -Dm644 "$root/art/logo.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/longarm.svg"
+    install -Dm644 "$root/LICENSE" "$pkgdir/usr/share/licenses/longarm/LICENSE"
+    install -Dm644 "$root/app/OFL-Inter.txt" "$pkgdir/usr/share/licenses/longarm/OFL-Inter.txt"
+}

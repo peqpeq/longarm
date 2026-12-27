@@ -2,7 +2,7 @@
 import base64, hmac, json, os, sys, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import chat, screen, security, stream, usage
+from . import chat, chats, notify, pairing, screen, security, stream, usage
 from .actions import BUTTONS, act
 from .config import BLOCK, PORT, me, require, settings
 from .media import art
@@ -53,6 +53,8 @@ class Handler(BaseHTTPRequestHandler):
         self.handle_safely(self.post)
 
     def handle_safely(self, method):
+        if self.command == "POST" and self.path == "/pair":       # the only request without a token
+            return self.pair()
         if not hmac.compare_digest(self.headers.get("Authorization", "").encode(), f"Bearer {self.secret}".encode()):
             return self.reply(403, {"error": "forbidden"})
         if os.path.exists(BLOCK):
@@ -65,10 +67,21 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             self.reply(500, {"error": str(e)[:200]})
 
+    def pair(self):
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            if not 0 < length <= 1000:
+                raise ValueError("непонятный запрос")
+            self.reply(200, pairing.redeem(str(json.loads(self.rfile.read(length)).get("code", ""))))
+        except PermissionError as e:
+            self.reply(403, {"error": str(e)})
+        except Exception as e:
+            self.reply(500, {"error": str(e)[:200]})
+
     def check_allowed(self, path):
         """Features the owner switched off on this computer."""
         feature = {"/screen": "screen", "/video": "screen", "/view": "screen", "/control": "input",
-                   "/clip": "clipboard", "/upload": "files"}.get(path)
+                   "/clip": "clipboard", "/upload": "files", "/notify": "notifications"}.get(path)
         if feature:
             require(feature)
 
@@ -84,6 +97,11 @@ class Handler(BaseHTTPRequestHandler):
             stream.serve(self, int(query.get("m", "0")), int(query.get("q", "-1")), query["g"])
         elif path == "/usage":
             self.reply(200, usage.summary())
+        elif path == "/chats":
+            self.reply(200, {"chats": chats.listing()})
+        elif path == "/chat":
+            found = chats.get(query.get("id", ""))
+            self.reply(200, {"messages": found["messages"] if found else []})
         elif path == "/challenge":
             self.reply(200, security.challenge())
         elif path == "/art":
@@ -126,10 +144,16 @@ class Handler(BaseHTTPRequestHandler):
             wake(str(body.get("host", "")))
             return self.reply(200, {})
         if path == "/new-chat":
-            chat.forget()
+            return self.reply(200, {"chat": chats.new()["id"]})
+        if path == "/close-chat":
+            chats.close(str(body.get("chat", "")))
+            return self.reply(200, {})
+        if path == "/notify":
+            notify.show(body)
             return self.reply(200, {})
         if path == "/ask":
-            return self.reply(200, chat.ask(str(body.get("text", "")), str(body.get("host") or me())))
+            return self.reply(200, chat.ask(str(body.get("text", "")), str(body.get("host") or me()),
+                                        str(body.get("chat", ""))))
 
         # everything below changes the computer and answers with the fresh status
         if path == "/unlock":

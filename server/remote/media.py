@@ -109,7 +109,7 @@ def spotify_find(query):
                         "по запросу. Ответь только одним адресом из результатов поиска, без пояснений."],
                        input=query[:200], cwd=CACHE_DIR, capture_output=True, text=True, timeout=60)
     out = json.loads(r.stdout or "{}")
-    usage.record_claude(out)
+    usage.record_claude(out, "haiku")
     for kind, key in re.findall(r"open\.spotify\.com/(?:intl-[a-z]+/)?(track|artist|album|playlist)/([A-Za-z0-9]{22})", out.get("result", "")):
         try:
             page = f"https://open.spotify.com/{kind}/{key}"

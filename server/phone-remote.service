@@ -1,5 +1,5 @@
 [Unit]
-Description=Команды с телефона (только Tailscale)
+Description=longarm: commands from the phone (Tailscale only)
 [Service]
 ExecStart=/usr/bin/python3 @ROOT@/server/agent.py
 Restart=on-failure

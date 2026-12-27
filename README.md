@@ -14,17 +14,19 @@ The phone and the computer talk only over your own [Tailscale](https://tailscale
 - **Exchange**: clipboard both ways (text and images), send files to the computer
 - **Commands in plain words**: common phrases run instantly, the rest go to the agent you choose
 - **Several computers**: one or many, switched from the top of the app and from the widget
-- **Token counter**: how much the agent spent today, this month and in total
+- **Several chats** side by side, closed when you are done
+- **Statistics**: tokens today, by day, by model and by chat
+- **Notifications and calls** of the phone, shown on the computer
 - **Home screen widget**
 
 The interface of the apps is currently in Russian.
 
 ## Desktop app
 
-<img src="docs/desktop.png" alt="longarm desktop app" width="360">
+<img src="docs/desktop.png" alt="statistics view" width="360"> <img src="docs/settings.png" alt="settings view" width="360">
 
-Start or stop the service, shut the phone out with one button, unpair it, choose what it may do
-(screen, input, clipboard, files, power, chat), manage the list of computers and pick the chat agent:
+**Statistics** has the quick buttons (add a phone, shut it out, service) and what the agent has spent.
+**Settings** has the chat agent and model, what the phone may do, and the list of computers.
 
 | Agent | What it uses | Tokens counted |
 |---|---|---|
@@ -41,55 +43,56 @@ Start or stop the service, shut the phone out with one button, unpair it, choose
 | Phone | Android 11 or newer, Tailscale |
 | Building the app | Android SDK 34, a JDK (no Gradle) |
 
+## Install
+
+You need Tailscale switched on, on both the computer and the phone.
+
+**1. Computer** (Arch, EndeavourOS and relatives)
+
+```sh
+git clone https://github.com/peqpeq/longarm.git
+cd longarm/packaging/arch
+makepkg -si
+```
+
+Open **longarm** from the application menu. The service starts by itself on the first launch.
+
+**2. Phone**
+
+Install the app (`longarm.apk`, or build it with `sh app/build.sh` before making the package, which then
+includes it and can install it over USB). In the desktop app press **«Добавить телефон»**, and enter the
+address and the code on the phone. That is all: no files to edit, and the app holds no secrets until connected.
+
+For notifications and calls, press the gear in the phone app, switch them on and allow longarm to read
+notifications.
+
+**More computers**
+
+Install longarm on each one, then add it on the first computer: enter its Tailscale address and press the button
+that asks it for the rest. Either copy the same `~/.config/phone-remote/token` to all of them or enter each token
+in the list. Add the phone again so that it gets the new list.
+
+**Other distributions**
+
+`sh desktop/install.sh` from a clone does the same as the package, without installing dependencies.
+
 ## Install with an AI agent
 
 Paste this into a coding agent (Claude Code or similar) on the computer you want to control:
 
 ```text
 Install longarm from https://github.com/peqpeq/longarm on this computer.
-Read the README first. Check the requirements (KDE Plasma 6 on Wayland, Tailscale, the Python,
-GStreamer and ffmpeg parts) and tell me what is missing before installing anything.
-Then clone the repository, run desktop/install.sh, open the longarm desktop app and help me fill in
-my computers. Build app/build/remote.apk and install it on my phone over USB with adb.
-Ask me before every command that needs sudo, and do not print or upload the token.
-Finally, open TCP port 8765 for my phone's Tailscale address only, and check that the service answers.
+Read the README first. Check the requirements (KDE Plasma 6 on Wayland, Tailscale) and tell me what is
+missing before installing anything. Build the phone app if the Android SDK is here, then build and install
+the package (or run desktop/install.sh on a non-Arch system), open the longarm desktop app and walk me
+through adding my phone. Ask me before every command that needs sudo, and do not print or upload the token.
 ```
-
-## Install by hand
-
-**1. Computer**
-
-```sh
-git clone https://github.com/peqpeq/longarm.git
-cd longarm
-sh desktop/install.sh
-```
-
-This creates the secret token, installs the `phone-remote` user service and adds **longarm** to the application menu.
-Allow TCP port 8765 in your firewall, for your phone's Tailscale address only.
-
-**2. Phone**
-
-In the desktop app press the button that writes the phone settings (it fills `app/assets/computers.json`,
-see `computers.example.json`), then:
-
-```sh
-sh app/build.sh
-adb install -r app/build/remote.apk
-```
-
-The APK contains your token. Do not share it.
-
-**More computers**
-
-Run `desktop/install.sh` on each one, then add it on the first computer: enter its Tailscale address and press
-the button that asks it for the rest. Either copy the same `~/.config/phone-remote/token` to all of them or
-enter each token in the list. Write the phone settings again and rebuild the app. The first computer in the
-list runs the chat.
 
 ## Security
 
 - The service listens on the Tailscale address only, and every request carries a secret token.
+- A phone gets that token only with the 6-digit code shown on the computer: it lasts 5 minutes and 5 tries.
+- Notifications go straight from the phone to your computers and are not stored.
 - Watching the screen, controlling it and unlocking the computer also need a signature made by a key inside
   the phone's Android Keystore, released by your fingerprint. The token alone is not enough.
 - The first phone key sent to a computer is remembered. Unpair it in the desktop app to pair another phone.
@@ -102,7 +105,8 @@ list runs the chat.
 | `app/` | Android app in plain Java: `Main` is the shell, `*Page` are the tabs, `VideoStream`, `Gestures`, `PcInput` handle the screen |
 | `server/agent.py`, `server/remote/` | the service: HTTP, security, chat, actions, sound, players, windows, screen |
 | `server/video.py`, `server/portal.py` | screen streaming and input through the KDE portal |
-| `desktop/` | settings app and installer |
+| `desktop/` | desktop app and installer |
+| `packaging/` | Arch package |
 | `art/` | icon and banner, plus the scripts that turn them into app resources |
 
 ## License

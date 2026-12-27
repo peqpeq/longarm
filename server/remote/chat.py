@@ -2,7 +2,7 @@
 import json, re, time, urllib.parse, urllib.request
 
 import discordctl
-from . import agents, power
+from . import agents, chats, power, usage
 from .actions import act
 from .audio import sinks, volume
 from .config import PORT, computer, me, require, settings
@@ -37,8 +37,6 @@ sleep (только по прямой просьбе). Для unlock, sleep, reb
 Приложения (id=название):
 %s"""
 
-CHAT = {"used": 0, "errors": ""}
-SESSION = agents.Session()
 
 def do(kind, arg=""):
     return lambda m: act({"action": kind, "arg": m[arg] if isinstance(arg, int) else arg})
@@ -126,7 +124,6 @@ def quick(text):
         if m:
             done = do(m)
             if done is False: return None
-            CHAT["errors"] += f"[без тебя уже выполнено по фразе «{text[:80]}»]\n"
             return done if isinstance(done, dict) else {"reply": "Готово" + (f": {done}" if isinstance(done, str) and done else "")}
 
 def forward(target, step):
@@ -139,22 +136,28 @@ def forward(target, step):
     urllib.request.urlopen(request, timeout=15).read()
 
 
-def ask(text, chosen):
+def ask(text, chosen, ident=""):
+    chat = chats.get(ident) or chats.new()
     done = quick(text) if chosen == me() else None
     if done:
-        return done
+        usage.record_quick()
+        chats.add(chat["id"], text, done["reply"], note=chat["note"] + f"[без тебя уже выполнено по фразе «{text[:80]}»]\n")
+        return {**done, "chat": chat["id"], "tokens": 0}
     require("chat")
-    if time.time() - CHAT["used"] > 1800 and CHAT["used"]:
-        forget()
+    session = agents.Session(chat["claude_id"], chat["history"])
     now = media()
     opened = "; ".join(f"{w['id']} {w['app']}: {w['title'][:80]}" for w in windows()[:20])
     message = (f"[{time.strftime('%A %d.%m %H:%M')}; выходы звука: {', '.join(('*' if on else '') + n for _, n, on in sinks())}; в приложении выбран: {chosen}; экран {'заблокирован' if locked() else 'открыт'}; сейчас играет: {now['title'] or 'ничего'} ({'идёт' if now['playing'] else 'пауза'}); окна: {opened}]\n"
-               f"{CHAT['errors']}Пользователь: {text[:2000]}")
-    answer, tokens = agents.answer(SESSION, system_prompt(), message)
-    CHAT.update(used=time.time(), errors="")
+               f"{chat['note']}Пользователь: {text[:2000]}")
+    answer, tokens = agents.answer(session, system_prompt(), message)
+
+    def finish(reply, confirm=(), screen=None, note=""):
+        chats.add(chat["id"], text, reply, tokens, claude_id=session.claude_id, history=session.history, note=note)
+        return {"reply": reply, "confirm": list(confirm), "screen": screen, "tokens": tokens, "chat": chat["id"]}
+
     m = re.search(r"\{.*\}", answer, re.S)
     if not m:
-        return {"reply": answer.strip()[:1000], "tokens": tokens}
+        return finish(answer.strip()[:1000])
     plan = json.loads(m[0])
     errors, confirm, show = [], [], None
     for step in plan.get("steps", [])[:8]:
@@ -171,12 +174,8 @@ def ask(text, chosen):
                 forward(target, step)
         except Exception as e:
             errors.append(f"{step.get('action')}: {e}")
-    reply = plan.get("reply", "Готово")
+    reply, note = plan.get("reply", "Готово"), ""
     if errors:
-        CHAT["errors"] = "[прошлые действия не выполнились: " + "; ".join(errors)[:300] + "]\n"
+        note = "[прошлые действия не выполнились: " + "; ".join(errors)[:300] + "]\n"
         reply += "\nНе получилось: " + "; ".join(errors)
-    return {"reply": reply, "confirm": confirm, "screen": show, "tokens": tokens}
-
-def forget():
-    CHAT.update(errors="")
-    SESSION.reset()
+    return finish(reply, confirm, show, note)
