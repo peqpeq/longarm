@@ -111,7 +111,7 @@ class Window(QWidget):
         quick, spending, models, chats = Quick(), Spending(), Models(), Chats()
         left, right = preferences.columns()
         self.side = Sidebar(self.open, self.use)
-        self.live = [self.side, quick, spending, models, chats]
+        self.live = [self.side, quick, spending, models, chats, left[0]]
         self.stack = QStackedWidget()
         self.stack.addWidget(page(t("Statistics"), quick, spending, ([models], [chats])))
         self.stack.addWidget(page(t("Settings"), (left, right)))

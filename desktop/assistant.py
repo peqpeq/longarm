@@ -5,6 +5,7 @@ from PyQt6.QtWidgets import QComboBox
 
 from remote import config
 from widgets import Section, store
+from agent_setup import AgentSetup
 from remote.i18n import t
 
 AGENTS = [("claude", "Claude"), ("codex", "ChatGPT"), ("ollama", "Ollama"), ("command", "Command"), ("none", "Nobody")]
@@ -42,16 +43,30 @@ class Assistant(Section):
         self.command = self.field(t("Command"), values["agent_command"], lambda v: store("agent_command", v),
                                   t("for example: ollama run llama3.1"))
         self.command_caption = self.column.itemAt(self.column.indexOf(self.command) - 1).widget()
+        self.setup = self.add(AgentSetup())
+        self.models = []
         self.show_agent(values["agent"])
 
     def choose(self, agent):
         store("agent", agent)
         self.show_agent(agent)
 
+    def refresh(self):
+        """Notice what was installed in a terminal meanwhile."""
+        if not self.isVisible():
+            return
+        agent = config.settings()["agent"]
+        if agent == "ollama" and ollama_models() != self.models:
+            self.show_agent(agent)
+        else:
+            self.setup.show_steps(agent, self.models)
+
     def show_agent(self, agent):
         """Only what matters for the chosen agent."""
         self.about.setText(t(ABOUT.get(agent, "")))
         models = CLAUDE_MODELS if agent == "claude" else ollama_models() if agent == "ollama" else []
+        self.models = models
+        self.setup.show_steps(agent, models)
         current = config.settings()["chat_model"]
         if models and current not in models:
             current = "sonnet" if agent == "claude" else models[0]

@@ -34,6 +34,12 @@ QLabel#muted {{ color: {MUTED}; }}
 QSlider::groove:horizontal {{ height: 6px; background: {OUTLINE}; border-radius: 3px; }}
 QSlider::sub-page:horizontal {{ background: {ACCENT}; border-radius: 3px; }}
 QSlider::handle:horizontal {{ background: {TEXT}; width: 16px; margin: -5px 0; border-radius: 8px; }}
+QFrame#step, QFrame#step_done {{ background: rgba(237,234,245,10); border: 1px solid {OUTLINE}; border-radius: 14px; }}
+QFrame#step_done {{ border-color: rgba(92,214,138,90); }}
+QLabel#mark, QLabel#mark_done {{ background: {PICKED}; border-radius: 11px; font-size: 12px; qproperty-alignment: AlignCenter; }}
+QLabel#mark_done {{ background: rgba(92,214,138,50); color: #5CD68A; }}
+QLabel#command {{ background: #0B0A10; border-radius: 9px; padding: 8px 10px; font-family: monospace; font-size: 12px; }}
+QPushButton#small {{ padding: 6px 12px; min-height: 18px; font-size: 12px; border-radius: 10px; }}
 QLabel#online {{ color: #5CD68A; }}
 QFrame#plate_on {{ background: rgba(70,200,120,46); border: 1px solid #46C878; border-radius: 14px; }}
 QFrame#plate_off {{ background: rgba(255,90,103,46); border: 1px solid #FF5A67; border-radius: 14px; }}
