@@ -1,12 +1,12 @@
 # Build from a clone of the repository:  cd packaging/arch && makepkg -si
 pkgname=longarm
-pkgver=20.1
+pkgver=21.0
 pkgrel=1
 pkgdesc="Control your Linux PC from an Android phone"
 arch=(any)
 url="https://github.com/peqpeq/longarm"
 license=(MIT Apache-2.0 OFL-1.1)
-depends=(python python-pyqt6 qt6-svg python-gobject gstreamer gst-plugins-base-libs gst-plugins-bad gst-plugin-pipewire
+depends=('fd' python python-pyqt6 qt6-svg python-gobject gstreamer gst-plugins-base-libs gst-plugins-bad gst-plugin-pipewire
          ffmpeg openssl tailscale libnotify wireplumber pipewire-pulse kscreen spectacle qrencode)
 optdepends=('android-tools: install the phone app over USB'
             'yt-dlp: play videos by name'

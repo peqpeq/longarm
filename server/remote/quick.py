@@ -1,8 +1,8 @@
 """Commands done at once, without any model and without tokens: (pattern, what to do)."""
-import re, threading, time, urllib.parse
+import os, re, threading, time, urllib.parse
 
 import discordctl
-from . import power, scenes
+from . import finder, power, scenes
 from .actions import act
 from .audio import level, sinks, volume
 from .config import me
@@ -290,6 +290,38 @@ def cancel_timers(m):
     return said(t("Timers are cancelled"))
 
 
+def find_files(m):
+    results = finder.search(m[1])
+    if not results:
+        return said(t("No such file found"))
+    lines = [f"{n}. {r['name']}  ({r['folder']})" for n, r in enumerate(results, 1)]
+    return said("\n".join(lines + [t("Then: “open 2” or “send 2 to the phone”")]))
+
+
+def open_found(m):
+    found = finder.numbered(int(m[1]))
+    if not found:
+        return False
+    finder.show(found)
+
+
+def send_found(m):
+    """The chat asks for a fingerprint before the file goes to the phone."""
+    found = finder.numbered(int(m[1] or m[2]))
+    if not found:
+        return False
+    return {"reply": t("Send “{}” to the phone? Confirm with a fingerprint.", os.path.basename(found)), "send_file": found}
+
+
+# these come first: "open 2" is not the name of a program
+RULES[:0] = [
+    (r"(?:найди|поищи|find|otsi) (?:мне |me |mulle )?(?:файл[ыа]? |files? |fail[ie]? )(.+)", find_files),
+    (r"(?:найди|поищи|find|otsi) (?:мне |me |mulle )?((?:фото|фотк|картинк|видео|документ|музык|песн|photo|picture|video|document|music|song|foto|pilt|dokument|muusika|laul)\w*(?: .+)?)", find_files),
+    (r"(?:открой|open|ava) (\d{1,2})", open_found),
+    (r"(?:отправь|скинь|send|saada) (\d{1,2})(?: (?:на телефон|мне|to (?:the |my )?phone|telefoni))?|(?:отправь|скинь) на телефон (\d{1,2})", send_found),
+]
+
+
 def help_text(m):
     return said("\n".join([
         t("Free commands, for example:"),
@@ -299,6 +331,7 @@ def help_text(m):
         t("• lock, monitors off, only the right monitor, night light on, cinema mode"),
         t("• performance mode, change layout, screenshot"),
         t("• what is playing, status, open windows"),
+        t("• find file report, open 2, send 2 to the phone"),
         t("• in 10 minutes pause, cancel timers"),
     ]))
 

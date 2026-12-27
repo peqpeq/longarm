@@ -140,7 +140,7 @@ final class ChatPage extends Page {
     /** Dangerous commands: shown first, then a fingerprint, then the computer carries the request out. */
     private void askToRun(String id, String chat, String what) {
         ui.ask(what, new String[]{L.t("Cancel"), L.t("Confirm")}, Ui.ACCENT, null,
-            () -> app.security.signed(0, "danger", L.t("Run dangerous commands"), "/approve?id=" + id, ok -> run(id, chat)));
+            () -> app.security.signed(0, "danger", L.t("Confirm"), "/approve?id=" + id, ok -> run(id, chat)));
     }
 
     private void run(String id, String chat) {

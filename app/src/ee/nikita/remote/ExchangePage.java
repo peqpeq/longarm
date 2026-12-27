@@ -22,7 +22,9 @@ final class ExchangePage extends Page {
     private EditText toPc, fromPc;
     private ImageView fromImage;
     private byte[] pcImage;
-    private LinearLayout offered;
+    private LinearLayout offered, found;
+    private EditText query;
+    private String grant = "";      // opened by a fingerprint for one computer, closes by itself
 
     ExchangePage(Main app) {
         super(app);
@@ -33,6 +35,7 @@ final class ExchangePage extends Page {
         files.addView(ui.button(L.t("Send a file or photo"), Ui.TILE, () -> pick("*/*", Main.PICK_FILES)));
         offered = ui.column();
         files.addView(offered, ui.lp(-1, -2, 0, 0, 12, 0, 0));
+        buildSearch(ui.section(l, L.t("Find a file on the computer")));
 
         AppWidgetManager widgets = AppWidgetManager.getInstance(app);
         ComponentName widget = new ComponentName(app, Remote.class);
@@ -43,7 +46,12 @@ final class ExchangePage extends Page {
 
     @Override View view() { return root; }
 
-    @Override void onHostChanged() { fromPc.setText(""); offered.removeAllViews(); }
+    @Override void onHostChanged() {
+        fromPc.setText("");
+        offered.removeAllViews();
+        found.removeAllViews();
+        grant = "";
+    }
 
     @Override void onShow() { loadOffered(); }
 
@@ -94,6 +102,82 @@ final class ExchangePage extends Page {
             } catch (Exception e) {
                 if (target != null) app.getContentResolver().delete(target, null, null);      // half a file
                 app.runOnUiThread(() -> app.say(Api.explain(e)));
+            }
+        }).start();
+    }
+
+    // ---------- search ----------
+
+    private void buildSearch(LinearLayout section) {
+        LinearLayout row = ui.line();
+        query = ui.field(L.t("Part of the name"));
+        query.setSingleLine(true);
+        query.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        query.setOnEditorActionListener((v, a, e) -> { search(); return true; });
+        row.addView(query, ui.lp(0, -2, 1, 0, 0, 8, 0));
+        row.addView(ui.button(L.t("Find"), Ui.PICKED, this::search), ui.lp(-2, -2, 0, 0, 0, 0, 0));
+        section.addView(row);
+        found = ui.column();
+        section.addView(found, ui.lp(-1, -2, 0, 0, 10, 0, 0));
+    }
+
+    private void search() {
+        String q = query.getText().toString().trim();
+        if (q.isEmpty()) return;
+        final int h = app.host;
+        if (grant.isEmpty()) {
+            app.security.signed(h, "files", L.t("Find files on the computer"), "/files-access", r -> {
+                if (h != app.host) return;
+                grant = r.optString("grant");
+                list(h, q);
+            });
+        } else list(h, q);
+    }
+
+    private void list(int h, String q) {
+        final String open = grant;
+        new Thread(() -> {
+            try {
+                String path = "/find?g=" + open + "&q=" + URLEncoder.encode(q, "UTF-8");
+                JSONArray files = Api.json(app, h, path, null, 25000).getJSONArray("files");
+                app.runOnUiThread(() -> { if (h == app.host) showFound(h, files); });
+            } catch (Exception e) {      // most often the grant ran out: the next press asks again
+                app.runOnUiThread(() -> { grant = ""; app.say(Api.explain(e)); });
+            }
+        }).start();
+    }
+
+    private void showFound(int h, JSONArray files) {
+        found.removeAllViews();
+        if (files.length() == 0) found.addView(ui.text(L.t("No such file found"), 12, Ui.MUTED));
+        for (int i = 0; i < files.length(); i++) {
+            JSONObject file = files.optJSONObject(i);
+            String name = file.optString("name");
+            String about = file.optString("folder") + "  ·  "
+                + android.text.format.Formatter.formatShortFileSize(app, file.optLong("size"));
+            LinearLayout line = ui.column();
+            line.setBackground(ui.shape(Ui.TILE, 16, 0));
+            line.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
+            line.addView(ui.text(name, 14, Ui.TEXT));
+            line.addView(ui.text(about, 12, Ui.MUTED));
+            line.setOnClickListener(x -> ui.ask(name, new String[]{L.t("Open on computer"), L.t("To the phone")}, Ui.ACCENT,
+                () -> act(h, file.optString("id"), name, "open"), () -> act(h, file.optString("id"), name, "send")));
+            found.addView(line, ui.lp(-1, -2, 0, 0, 0, 0, 6));
+        }
+    }
+
+    private void act(int h, String id, String name, String what) {
+        final String open = grant;
+        new Thread(() -> {
+            try {
+                JSONObject request = new JSONObject().put("id", id).put("do", what).put("g", open);
+                JSONObject reply = Api.json(app, h, "/found", request, 10000);
+                app.runOnUiThread(() -> {
+                    if (what.equals("send")) { download(h, reply.optString("file"), name); loadOffered(); }
+                    else app.say(L.t("Opened on the computer"));
+                });
+            } catch (Exception e) {
+                app.runOnUiThread(() -> { grant = ""; app.say(Api.explain(e)); });
             }
         }).start();
     }

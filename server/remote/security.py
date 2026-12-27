@@ -36,6 +36,8 @@ class Grants:
 INPUT = Grants(300, "control is closed, open the lock again")
 VIEW = Grants(600, "viewing is closed: a fingerprint is needed")
 
+FILES = Grants(300, "file search is closed: a fingerprint is needed")
+
 def key_file(member):
     return f"{KEYS_DIR}/{os.path.basename(member)}.pub"
 

@@ -1,7 +1,7 @@
 """Free text commands: simple phrases run directly, the rest goes to the chosen agent."""
 import json, re, time
 
-from . import agents, approval, cheap, chats, limits, net, quick, usage
+from . import agents, approval, cheap, chats, finder, limits, net, quick, usage
 from .quick import ALIASES
 from .actions import act
 from .audio import level, sinks
@@ -80,6 +80,14 @@ def system_prompt():
     return PROMPT % (names, values["id"])
 
 
+def send(held):
+    """A found file, confirmed: the phone can download it now."""
+    finder.offer(held["file"])
+    reply = t("It is in “Exchange” → “From the computer” on the phone.")
+    chats.add(held["chat"], held["text"], reply)
+    return {"reply": reply, "confirm": [], "screen": None, "tokens": 0, "chat": held["chat"]}
+
+
 def forward(target, step):
     """Run one step on another computer."""
     other = net.computer(target)
@@ -93,6 +101,9 @@ def ask(text, chosen, ident="", member="", approved=False):
     done = quick.run_phrase(text, other_names()) if chosen == me() and not approved else None
     if done:
         usage.record_quick()
+        found = done.pop("send_file", None)
+        if found:
+            done["approve"] = approval.hold(member, text, chosen, chat["id"], found)
         chats.add(chat["id"], text, done["reply"], note=chat["note"] + f"[already done without you for the phrase “{text[:80]}”]\n")
         return {**done, "chat": chat["id"], "tokens": 0}
     require("chat")

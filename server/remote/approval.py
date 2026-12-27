@@ -9,14 +9,14 @@ PENDING = {}
 LOCK = threading.Lock()
 
 
-def hold(member, text, chosen, chat):
+def hold(member, text, chosen, chat, file=None):
     """Remember what was asked; the answer is the id to confirm."""
     ident = secrets.token_hex(12)
     with LOCK:
         for old in [k for k, v in PENDING.items() if time.time() - v["made"] > KEPT]:
             del PENDING[old]
         PENDING[ident] = {"member": member, "text": text, "chosen": chosen, "chat": chat, "made": time.time(),
-                          "confirmed": False}
+                          "confirmed": False, "file": file}
     return ident
 
 
