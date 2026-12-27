@@ -37,7 +37,6 @@ class Limits(Section):
 
     def __init__(self):
         super().__init__(t("Limit left"))
-        self.title = self.column.itemAt(0).widget()
         self.list = QVBoxLayout()
         self.list.setSpacing(4)
         self.column.addLayout(self.list)

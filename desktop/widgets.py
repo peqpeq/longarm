@@ -8,7 +8,8 @@ from PyQt6.QtWidgets import (QFrame, QAbstractButton, QButtonGroup, QHBoxLayout,
 from remote import config
 
 BG, TEXT, MUTED, ACCENT, PICKED = "#141119", "#EDEAF5", "#8A8699", "#7C4DFF", "rgba(124,77,255,61)"
-OUTLINE = "rgba(237,234,245,46)"
+OUTLINE = "rgba(237,234,245,28)"
+SURFACE = "rgba(237,234,245,11)"      # filled controls and cards, instead of heavy outlines
 SIDE = "#0F0D14"
 
 # line icons drawn like the logo: thick strokes with round ends, on a 24x24 grid
@@ -34,6 +35,7 @@ QWidget#root, QDialog {{ background: {BG}; }}
 QScrollArea, QWidget#body {{ background: transparent; }}
 QToolTip {{ background: {SIDE}; border: 1px solid {OUTLINE}; }}
 QLabel#muted {{ color: {MUTED}; }}
+QFrame#card {{ background: #1A1721; border: 1px solid rgba(237,234,245,14); border-radius: 18px; }}
 QSlider::groove:horizontal {{ height: 6px; background: {OUTLINE}; border-radius: 3px; }}
 QSlider::sub-page:horizontal {{ background: {ACCENT}; border-radius: 3px; }}
 QSlider::handle:horizontal {{ background: {TEXT}; width: 16px; margin: -5px 0; border-radius: 8px; }}
@@ -60,27 +62,28 @@ QLabel#warning {{ color: #FFB86B; font-size: 12px; }}
 QLabel#online {{ color: #5CD68A; }}
 QFrame#plate_on {{ background: rgba(70,200,120,46); border: 1px solid #46C878; border-radius: 14px; }}
 QFrame#plate_off {{ background: rgba(255,90,103,46); border: 1px solid #FF5A67; border-radius: 14px; }}
-QLabel#title {{ font-size: 28px; font-weight: 700; }}
-QLabel#section {{ color: {ACCENT}; font-size: 13px; font-weight: 700; margin: 14px 0 6px 0; }}
-QLabel#big {{ font-size: 36px; font-weight: 700; }}
-QLabel#accent {{ font-size: 36px; font-weight: 700; color: {ACCENT}; }}
+QLabel#title {{ font-size: 24px; font-weight: 700; margin-bottom: 4px; }}
+QLabel#section {{ color: {TEXT}; font-size: 14px; font-weight: 700; margin: 0 0 4px 0; }}
+QLabel#big {{ font-size: 28px; font-weight: 700; }}
+QLabel#accent {{ font-size: 28px; font-weight: 700; color: #9C7BFF; }}
 QLabel#code {{ font-size: 44px; font-weight: 700; letter-spacing: 6px; }}
 QWidget#side {{ background: {SIDE}; }}
 QWidget#drawer {{ background: {SIDE}; border-left: 2px solid {OUTLINE}; }}
-QPushButton {{ border: 2px solid {OUTLINE}; border-radius: 16px; padding: 8px 16px; min-height: 18px; font-weight: 600; }}
-QPushButton, QToolButton {{ outline: none; background: transparent; }}
-QPushButton:hover {{ border-color: {ACCENT}; }}
+QPushButton {{ background: {SURFACE}; border: 1px solid {OUTLINE}; border-radius: 12px; padding: 7px 16px; min-height: 18px;
+               font-weight: 600; outline: none; }}
+QPushButton:hover {{ border-color: {ACCENT}; background: rgba(124,77,255,30); }}
 QPushButton:checked, QPushButton#primary {{ background: {ACCENT}; border-color: {ACCENT}; }}
 QPushButton#tab {{ background: transparent; border: none; border-radius: 14px; padding: 11px 16px; color: {MUTED};
                   text-align: left; }}
 QPushButton#tab:hover {{ color: {TEXT}; }}
 QPushButton#tab:checked {{ background: {PICKED}; color: {TEXT}; }}
-QPushButton#close {{ border: none; padding: 4px 8px; color: {MUTED}; }}
-QToolButton {{ border: 2px solid {OUTLINE}; border-radius: 22px; padding: 16px 6px 12px 6px; font-size: 13px;
-               font-weight: 600; }}
-QToolButton:hover {{ border-color: {ACCENT}; background: rgba(124,77,255,24); }}
+QPushButton#close {{ background: transparent; border: none; padding: 4px 8px; color: {MUTED}; }}
+QPushButton#close:hover {{ color: {TEXT}; }}
+QToolButton {{ background: #1A1721; border: 1px solid rgba(237,234,245,14); border-radius: 16px; padding: 12px 6px 9px 6px;
+               font-size: 12px; font-weight: 600; outline: none; }}
+QToolButton:hover {{ border-color: {ACCENT}; background: rgba(124,77,255,40); }}
 QToolButton#primary {{ background: {ACCENT}; border-color: {ACCENT}; }}
-QLineEdit, QComboBox {{ background: {BG}; border: 2px solid {OUTLINE}; border-radius: 16px; padding: 7px 14px; min-height: 20px; }}
+QLineEdit, QComboBox {{ background: {SURFACE}; border: 1px solid {OUTLINE}; border-radius: 12px; padding: 7px 12px; min-height: 20px; }}
 QLineEdit:focus, QComboBox:hover {{ border-color: {ACCENT}; }}
 QComboBox::drop-down {{ border: none; width: 28px; }}
 QComboBox QAbstractItemView {{ background: {BG}; border: 1px solid {OUTLINE}; selection-background-color: {ACCENT}; outline: none; }}
@@ -107,8 +110,8 @@ def tile(action):
     """A large square button: icon above its caption."""
     made = QToolButton()
     made.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
-    made.setIconSize(QSize(30, 30))
-    made.setMinimumHeight(96)
+    made.setIconSize(QSize(22, 22))
+    made.setMinimumHeight(70)
     made.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
     made.setCursor(Qt.CursorShape.PointingHandCursor)
     made.clicked.connect(lambda _: action())
@@ -160,13 +163,14 @@ def clear(layout):
             clear(item.layout())
 
 
-class Section(QWidget):
-    """A block with a small purple heading."""
+class Section(QFrame):
+    """A card with a small heading."""
 
     def __init__(self, title):
         super().__init__()
+        self.setObjectName("card")
         self.column = QVBoxLayout(self)
-        self.column.setContentsMargins(0, 0, 0, 0)
+        self.column.setContentsMargins(18, 14, 18, 16)
         self.title = self.label(title, "section")
 
     def add(self, widget):
@@ -258,16 +262,18 @@ def page(title, *rows):
     body = QWidget()
     body.setObjectName("body")
     column = QVBoxLayout(body)
-    column.setContentsMargins(32, 22, 32, 24)
+    column.setContentsMargins(24, 18, 24, 20)
+    column.setSpacing(12)
     column.addWidget(label(title, "title"))
     for row in rows:
         if isinstance(row, QWidget):
             column.addWidget(row)
             continue
         columns = QHBoxLayout()
-        columns.setSpacing(36)
+        columns.setSpacing(12)
         for sections in row:
             stack = QVBoxLayout()
+            stack.setSpacing(12)
             for section in sections:
                 stack.addWidget(section)
             stack.addStretch()

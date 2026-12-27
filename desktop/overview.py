@@ -22,6 +22,10 @@ class Quick(Section):
         self.restart = tile(lambda: self.act("restart"))
         self.send = tile(self.send_files)
         self.row(self.phone, self.send, self.block, self.power, self.restart)
+        # the tiles are cards themselves
+        self.setObjectName("flat")
+        self.title.hide()
+        self.column.setContentsMargins(0, 0, 0, 0)
         for made, name, text in ((self.phone, "add", t("Add a device")), (self.restart, "restart", t("Restart")),
                                  (self.send, "send", t("Send to phone"))):
             made.setIcon(icon(name))
@@ -99,13 +103,13 @@ class Spending(Section):
         """The day under the mouse, or the whole month on screen."""
         if self.day:
             found = self.days.get(self.day.isoformat(), {})
-            title = t(MONTH_OF[self.day.month - 1], self.day.day, self.day.year)
+            title = t(MONTH_OF[self.day.month - 1], self.day.day, self.day.year) + ": "
         else:
             days = [d for date, d in self.days.items() if date.startswith(self.calendar.key())]
             found = {key: sum(d.get(key, 0) for d in days) for key in ("tokens", "requests", "quick", "cost")}
-            title = t("This month")
-        self.info.setText(t("{}: {} tokens · requests {} · free commands {} · ≈${}", title, spaced(found.get("tokens", 0)),
-                            found.get("requests", 0), found.get("quick", 0), f"{found.get('cost', 0):.2f}"))
+            title = ""      # the month is named next to the arrows
+        self.info.setText(title + t("{} tokens · requests {} · free commands {} · ≈${}", spaced(found.get("tokens", 0)),
+                                    found.get("requests", 0), found.get("quick", 0), f"{found.get('cost', 0):.2f}"))
 
     def refresh(self):
         data = usage.summary()

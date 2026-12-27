@@ -11,7 +11,7 @@ from remote.i18n import t
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December"]
 WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
-CELL, GAP, TOP, ROWS = 30, 5, 22, 6
+CELL, GAP, TOP = 24, 4, 20
 SHADES = (80, 135, 195, 255)      # how solid the purple is, from a quiet day to the busiest one
 
 
@@ -24,8 +24,13 @@ class Calendar(QWidget):
     def __init__(self):
         super().__init__()
         self.days, self.back, self.hover = {}, 0, None
-        self.setFixedHeight(TOP + ROWS * (CELL + GAP))
+        self.fit()
         self.setMouseTracking(True)
+
+    def fit(self):
+        """As tall as the weeks of the shown month."""
+        weeks = (self.month().weekday() + sum(1 for _ in self.dates()) + 6) // 7
+        self.setFixedHeight(TOP + weeks * (CELL + GAP))
 
     def show_days(self, days):
         if days != self.days:
@@ -53,6 +58,7 @@ class Calendar(QWidget):
         limit = max((today.year - oldest.year) * 12 + today.month - oldest.month, 12)
         self.back = max(0, min(self.back + months, limit))
         self.hover = None
+        self.fit()
         self.update()
         self.moved.emit()
 
@@ -66,7 +72,8 @@ class Calendar(QWidget):
         first = self.month()
         row, column = divmod(first.weekday() + day.day - 1, 7)
         width = (self.width() - 6 * GAP) / 7
-        return QRectF(column * (width + GAP), TOP + row * (CELL + GAP), width, CELL)
+        # a pixel aside: the outline of the last column must not be cut
+        return QRectF(column * (width + GAP), TOP + row * (CELL + GAP), width, CELL).adjusted(1, 0, -1, 0)
 
     def dates(self):
         day = self.month()
@@ -116,6 +123,6 @@ class Calendar(QWidget):
             outlined = day in (self.hover, today)
             painter.setPen(QPen(QColor(TEXT), 1.5) if outlined else Qt.PenStyle.NoPen)
             painter.setBrush(fill)
-            painter.drawRoundedRect(box, 8, 8)
+            painter.drawRoundedRect(box, 7, 7)
             painter.setPen(QColor(TEXT if tokens else MUTED))
             painter.drawText(box, Qt.AlignmentFlag.AlignCenter, str(day.day))
