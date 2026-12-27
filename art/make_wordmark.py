@@ -21,7 +21,7 @@ def main():
             alpha = sum(g * s for g, s in zip(got, span)) / sum(s * s for s in span)
             alpha = 0 if alpha < 0.03 else min(alpha, 1)
             out.setPixelColor(x, y, QColor(*ink, round(alpha * 255)))
-    target = art.parent / "app/res/drawable-nodpi"
+    target = art.parent / "app/src/main/res/drawable-nodpi"
     target.mkdir(exist_ok=True)
     out.save(str(target / "wordmark.png"))
 

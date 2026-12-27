@@ -80,7 +80,7 @@ def raster(art):
 
 if __name__ == "__main__":
     art = Path(__file__).parent
-    res = art.parent / "app/res/drawable"
+    res = art.parent / "app/src/main/res/drawable"
     # adaptive icon: 108 dp canvas, the art stays inside the central safe circle
     (res / "ic_app_fg.xml").write_text(vector(108, 108, 108, 108, 0.1, 2.75, 3.8))
     (res / "logo.xml").write_text(vector(150, 103, 610, 420, 1, -207.5, -292))

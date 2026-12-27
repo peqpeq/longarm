@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""The service: longarm-server [listen address], or longarm-server discord-setup | discord-person NAME CHAT_ID."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from longarm.server.__main__ import main
+
+main()

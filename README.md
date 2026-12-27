@@ -19,8 +19,6 @@ The phone and the computer talk only over your own [Tailscale](https://tailscale
 - **Notifications and calls** of the phone, shown on the computer
 - **Home screen widget**
 
-The interface of the apps is currently in Russian.
-
 ## Languages
 
 English, Russian and Estonian, in the desktop app, the phone app, the widget and the answers of the service. Both apps follow the system language; change it in **Settings** on the computer or behind the gear on the phone. A translation is one file in `lang/`.
@@ -63,22 +61,18 @@ Open **longarm** from the application menu. The service starts by itself on the 
 
 **2. Phone**
 
-Install the app (`longarm.apk`, or build it with `sh app/build.sh` before making the package, which then
-includes it and can install it over USB). In the desktop app press **«Добавить телефон»**, and enter the
+Install the app: take the APK from the [latest release](https://github.com/peqpeq/longarm/releases/latest), or build it
+with `sh app/build.sh` before making the package, which then includes it and can install it over USB. In the desktop app press **Add a device**, and enter the
 address and the code on the phone, or press the scan button there and point it at the QR code. That is all: no files to edit, and the app holds no secrets until connected.
 
 For notifications and calls, press the gear in the phone app, switch them on and allow longarm to read
 notifications.
 
-**More computers**
-
-Install longarm on each one, then add it on the first computer: enter its Tailscale address and press the button
-that asks it for the rest. Either copy the same `~/.config/phone-remote/token` to all of them or enter each token
-in the list. Add the phone again so that it gets the new list.
+**More computers**: install longarm on each and join them with a code, see [The network](#the-network).
 
 **Other distributions**
 
-`sh desktop/install.sh` from a clone does the same as the package, without installing dependencies.
+`sh scripts/install.sh` from a clone does the same as the package, without installing dependencies.
 
 ## Install with an AI agent
 
@@ -88,8 +82,8 @@ Paste this into a coding agent (Claude Code or similar) on the computer you want
 Install longarm from https://github.com/peqpeq/longarm on this computer.
 Read the README first. Check the requirements (KDE Plasma 6 on Wayland, Tailscale) and tell me what is
 missing before installing anything. Build the phone app if the Android SDK is here, then build and install
-the package (or run desktop/install.sh on a non-Arch system), open the longarm desktop app and walk me
-through adding my phone. Ask me before every command that needs sudo, and do not print or upload the token.
+the package (or run scripts/install.sh on a non-Arch system), open the longarm desktop app and walk me
+through adding my phone. Ask me before every command that needs sudo, and do not print or upload any keys.
 ```
 
 ## The network
@@ -118,24 +112,46 @@ programs, sites, monitors, power mode, scenes, the state of the computer and tim
 
 ## Security
 
-- The service listens on the Tailscale address only, and every request carries a secret token.
-- A phone gets that token only with the 6-digit code shown on the computer: it lasts 5 minutes and 5 tries.
+- The service listens on the Tailscale address only, and every request carries the secret key of a network member.
+- A phone gets its key only with the 6-digit code shown on the computer: it lasts 5 minutes and 5 tries.
 - Notifications go straight from the phone to your computers and are not stored.
 - Watching the screen, controlling it and unlocking the computer also need a signature made by a key inside
-  the phone's Android Keystore, released by your fingerprint. The token alone is not enough.
+  the phone's Android Keystore, released by your fingerprint. The key alone is not enough. So do searching files and confirming a dangerous command.
 - The first phone key sent to a computer is remembered. Unpair it in the desktop app to pair another phone.
-- The chat can only run actions from a fixed list; nothing is executed as a shell command.
+- The chat runs actions from a fixed list. The agent may run shell commands only if you switch that on, and each such request is confirmed with a fingerprint.
 
 ## Layout
 
-| Path | What |
-|---|---|
-| `app/` | Android app in plain Java: `Main` is the shell, `*Page` are the tabs, `VideoStream`, `Gestures`, `PcInput` handle the screen |
-| `server/agent.py`, `server/remote/` | the service: HTTP, security, chat, actions, sound, players, windows, screen |
-| `server/video.py`, `server/portal.py` | screen streaming and input through the KDE portal |
-| `desktop/` | desktop app and installer |
-| `packaging/` | Arch package |
-| `art/` | icon and banner, plus the scripts that turn them into app resources |
+```
+app/                     Android app in plain Java, built without Gradle (app/build.sh)
+  src/main/java/…/       Main and the Android components; ui/, net/, pages/, input/
+  src/main/res/
+src/longarm/             everything that runs on the computer
+  core/                  settings, translations, running programs
+  network/               members, pairing, fingerprint signatures, approvals
+  system/                sound, players, windows, screen, power, timers
+  assistant/             the chat; commands/ are the free phrases
+  sharing/               files both ways
+  server/                the HTTP service; routes/ by subject
+  helpers/               processes of their own: video, pointer, KDE portal, clipboard
+  desktop/               the desktop app: pages/, settings/, drawers/, ui/
+bin/                     longarm and longarm-server
+lang/                    translations
+tests/                   python -m unittest
+packaging/, scripts/     Arch package, systemd unit, installer for a clone
+art/                     icon and banner, with the scripts that make the app resources
+```
+
+## Development
+
+```sh
+python -m unittest          # no phone or desktop session needed
+sh app/build.sh             # app/build/longarm.apk
+```
+
+The service from a clone is `bin/longarm-server`, the desktop app `bin/longarm`. After changing the service:
+`systemctl --user restart phone-remote`. The APK is signed with `app/key.jks`, made on the first build and never
+committed: keep a copy, Android only accepts an upgrade signed with the same key.
 
 ## License
 

@@ -1,6 +1,6 @@
 # Build from a clone of the repository:  cd packaging/arch && makepkg -si
 pkgname=longarm
-pkgver=23.0
+pkgver=24.0
 pkgrel=1
 pkgdesc="Control your Linux PC from an Android phone"
 arch=(any)
@@ -15,23 +15,27 @@ optdepends=('android-tools: install the phone app over USB'
 
 package() {
     local root="$startdir/../.." lib="$pkgdir/usr/lib/longarm"
-    install -d "$lib/app/res/font" "$lib/app/res/drawable-nodpi" "$lib/art"
-    cp -r "$root/server" "$root/desktop" "$root/lang" "$lib/"
+    install -d "$lib/app/src/main/res/font" "$lib/app/src/main/res/drawable-nodpi" "$lib/art"
+    cp -r "$root/bin" "$root/src" "$root/lang" "$lib/"
     find "$lib" -name __pycache__ -prune -exec rm -r {} +
-    rm "$lib/desktop/install.sh" "$lib/server/phone-remote.service"
-    install -m644 "$root/app/res/font/space_grotesk.ttf" "$root/app/res/font/onest.ttf" "$lib/app/res/font/"
-    install -m644 "$root/app/res/drawable-nodpi/wordmark.png" "$lib/app/res/drawable-nodpi/"
+    install -m644 "$root/app/src/main/res/font/space_grotesk.ttf" "$root/app/src/main/res/font/onest.ttf" "$lib/app/src/main/res/font/"
+    install -m644 "$root/app/src/main/res/drawable-nodpi/wordmark.png" "$lib/app/src/main/res/drawable-nodpi/"
     install -m644 "$root/art/logo.svg" "$root/art/icon.svg" "$lib/art/"
     # the phone app holds no secrets; it is included when it was built (sh app/build.sh)
-    if [ -f "$root/app/build/remote.apk" ]; then
-        install -m644 "$root/app/build/remote.apk" "$lib/longarm.apk"
+    if [ -f "$root/app/build/longarm.apk" ]; then
+        install -m644 "$root/app/build/longarm.apk" "$lib/longarm.apk"
     fi
 
+    install -Dm755 /dev/stdin "$pkgdir/usr/bin/longarm-server" <<'RUN'
+#!/bin/sh
+exec python3 /usr/lib/longarm/bin/longarm-server "$@"
+RUN
+
     install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/user/phone-remote.service" \
-        < <(sed 's|@ROOT@|/usr/lib/longarm|' "$root/server/phone-remote.service")
+        < <(sed 's|@ROOT@|/usr/lib/longarm|' "$root/packaging/phone-remote.service")
     install -Dm755 /dev/stdin "$pkgdir/usr/bin/longarm" <<'RUN'
 #!/bin/sh
-exec python3 /usr/lib/longarm/desktop/longarm.py "$@"
+exec python3 /usr/lib/longarm/bin/longarm "$@"
 RUN
     install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/longarm.desktop" <<'ENTRY'
 [Desktop Entry]

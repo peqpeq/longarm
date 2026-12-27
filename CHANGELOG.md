@@ -1,0 +1,21 @@
+# Changelog
+
+## 24.0
+
+First published release.
+
+### Features
+- Live screen with sound, mouse and keyboard control, touchpad without the screen
+- Player, volume, audio output, windows, power, Wake-on-LAN, shut down later
+- Clipboard and files both ways, file search on the computer
+- Chat with a choice of agent, several chats, token statistics and remaining limits
+- Free commands that need no model
+- Several phones and computers in one network, each with a key of its own
+- Finding the phone by ringing it, notifications and calls on the computer
+- Fingerprint for screen control, file search and dangerous commands
+- English, Russian and Estonian
+
+### Changes to the layout since development versions
+- The service and the desktop app are one Python package in `src/longarm`, started by `bin/longarm-server` and `bin/longarm`
+- The installer of a clone moved to `scripts/install.sh`: run it again after updating
+- Discord is set up with `longarm-server discord-setup`

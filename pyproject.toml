@@ -1,0 +1,13 @@
+# Installed by the Arch package (packaging/arch) or scripts/install.sh, not by pip:
+# the programs need lang/ and art/ next to src/.
+[project]
+name = "longarm"
+version = "24.0"
+description = "Control your Linux PC from an Android phone"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["PyQt6", "PyGObject"]
+
+[project.urls]
+Repository = "https://github.com/peqpeq/longarm"

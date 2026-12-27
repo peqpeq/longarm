@@ -1,0 +1,174 @@
+"""Commands done at once, without any model and without tokens: (pattern, what to do). Order matters: the first match wins."""
+import re
+
+from longarm.assistant.commands.basics import confirm, do, said, state
+from longarm.assistant.commands.desktop import active, next_layout, only_monitor, play_scene, power_mode, shortcut, tell_power_mode, voice
+from longarm.assistant.commands.files import find_files, open_found, send_found
+from longarm.assistant.commands.info import free_space, help_text, tell_clipboard, tell_playing, tell_status, tell_windows
+from longarm.assistant.commands.programs import on_windows, open_app, open_site, search_web
+from longarm.assistant.commands.sound import HEADPHONES, SPEAKERS, louder, output
+from longarm.assistant.commands.timers import UNITS, cancel_timers, in_time, shutdown_rules, then_in
+from longarm.core.config import me
+from longarm.core.i18n import t
+from longarm.system import power
+from longarm.system.actions import act
+from longarm.system.audio import level, volume
+
+
+# phrases that run at once, without a model: (pattern, what to do)
+RULES = [
+    (r"(я )?(ухожу|ушел|ушла|отошел|отошла|уезжаю)", do("away")),
+    (r"(?:выйди|отключись|ливни|выйти) (?:из|с) (?:голосового|войса|канала|звонка|дискорда)(?: .*)?|положи трубку", voice("leave")),
+    (r"(?:зайди|подключись|присоединись|заходи|го) (?:в|к) (?:голосовой|войс|голосовому|войсу|дискорд)(?: канал[уе]?)?(?: (.+))?", voice("join", 1)),
+    (r"(?:позвони|набери) (.+?)(?: (?:в|по) (?:дискорд[уе]?|discord))?", voice("call", 1)),
+    (r"(пауза|стоп|продолжи|плей|pause|play)", do("pause")),
+    (r"(громче|погромче)", lambda m: volume("10%+")), (r"(тише|потише)", lambda m: volume("10%-")),
+    (r"(?:сделай )?громкость (?:на )?(\d{1,3}) ?%?", do("volume", 1)),
+    (r"(без звука|выключи звук|включи звук|мут)", do("mute")),
+    (r"(?:выключи|включи|замуть|отключи) микрофон", do("mic_mute")),
+    (r"(переключи|смени) (звук|выход|динамики|наушники)", do("output")),
+    (r"(следующ(ий|ая|ее)( трек| песн[яю]| видео)?|дальше|next)", do("next")),
+    (r"(предыдущ(ий|ая|ее)( трек| песн[яю]| видео)?|верни (трек|песню))", do("prev")),
+    (r"перемотай( вперед)?", do("fwd")), (r"перемотай назад", do("back")),
+    (r"(выключи|закрой) видео", do("stop_video")),
+    (r"(выключи|погаси|офни|офнуть|отключи) (мониторы|экраны)", do("monitors", "off")),
+    (r"включи (мониторы|экраны)", do("monitors", "on")),
+    (r"(заблокируй|залочь|лок)( комп| компьютер| экран)?", do("lock")),
+    (r"разблокируй( комп| компьютер| экран)?", confirm("unlock")),
+    (r"(усыпи( комп| компьютер)?|спать|в сон)", confirm("sleep")),
+    (r"(перезагрузи|ребутни)( комп| компьютер)?", confirm("reboot")),
+    (r"выключи (комп|компьютер)", confirm("poweroff")),
+    (r"включи ночной (свет|режим)", state("night_light", True, power.night_on)),
+    (r"выключи ночной (свет|режим)", state("night_light", False, power.night_on)),
+    (r"включи подсветку", do("rgb", "on")), (r"выключи подсветку", do("rgb", "off")),
+    (r"(?:сделай )?яркость (?:на )?(\d{1,3}) ?%?", do("brightness", 1)),
+    (r"(что на экране|покажи (мне )?экран|скрин|скриншот|сделай скриншот)", lambda m: {"reply": "Вот экран", "screen": me()}),
+    (r"(покажи рабочий стол|сверни все|сверни все окна)", do("show_desktop")),
+    (r"(?:включи )?(?:музыку|спотифай|spotify)(?: в (?:спотифай|spotify))?", do("spotify")),
+    (r"(?:включи|поставь) (.+?) (?:в|на) (?:спотифай|spotify)", do("spotify", 1)),
+    (r"(?:включи|поставь|найди) (.+?) на (?:ютубе|youtube|ютуб)", do("play", 1)),
+    (r"(?:загугли|поищи в гугле|найди в гугле) (.+)", search_web),
+    (r"(?:включи |запусти )?(?:режим|сценарий) (?:кино|фильма?)|кино(режим)?", play_scene("movie")),
+    (r"(?:включи |запусти )?(?:режим|сценарий) игр[ыа]|игровой режим", play_scene("game")),
+    (r"(?:включи |запусти )?(?:режим|сценарий) (?:сна|спать)", play_scene("night")),
+    (r"(?:movie|cinema|film) (?:mode|scene)|(?:kino|filmi)režiim", play_scene("movie")),
+    (r"game (?:mode|scene)|mängurežiim", play_scene("game")),
+    (r"(?:sleep|night) (?:mode|scene)|öörežiim", play_scene("night")),
+    (r"(?:открой|запусти) (.+)", open_app),
+]
+
+# the same things said in English and Estonian
+RULES += [
+    (r"(i('m| am) (leaving|away)|ma lahkun|lähen ära)", do("away")),
+    (r"(pause|play|stop|resume|paus|mängi|peata|jätka)", do("pause")),
+    (r"(louder|volume up|valjemaks|valjemini)", lambda m: volume("10%+")),
+    (r"(quieter|volume down|vaiksemaks|vaiksemalt)", lambda m: volume("10%-")),
+    (r"(?:set )?(?:volume|helitugevus) (?:to )?(\d{1,3}) ?%?", do("volume", 1)),
+    (r"(mute|unmute|vaigista|hääletu)", do("mute")),
+    (r"(switch|change) (audio|sound)( output)?|vaheta (heli|heliväljundit)", do("output")),
+    (r"(next( track| song| video)?|järgmine( lugu)?)", do("next")),
+    (r"(previous( track| song| video)?|eelmine( lugu)?)", do("prev")),
+    (r"(turn off|switch off) (the )?(monitors|screens)|monitors off|lülita (monitorid|ekraanid) välja", do("monitors", "off")),
+    (r"(turn on|switch on) (the )?(monitors|screens)|monitors on|lülita (monitorid|ekraanid) sisse", do("monitors", "on")),
+    (r"lock( the)?( computer| screen| pc)?|lukusta( arvuti| ekraan)?", do("lock")),
+    (r"unlock( the)?( computer| screen| pc)?|ava (arvuti|ekraan)", confirm("unlock")),
+    (r"(sleep|go to sleep|unerežiim|pane magama)", confirm("sleep")),
+    (r"(reboot|restart)( the)?( computer| pc)?|taaskäivita( arvuti)?", confirm("reboot")),
+    (r"(shut down|power off)( the)?( computer| pc)?|lülita arvuti välja", confirm("poweroff")),
+    (r"turn on (the )?night light|lülita öövalgus sisse", state("night_light", True, power.night_on)),
+    (r"turn off (the )?night light|lülita öövalgus välja", state("night_light", False, power.night_on)),
+    (r"turn on (the )?backlight|lülita taustvalgus sisse", do("rgb", "on")),
+    (r"turn off (the )?backlight|lülita taustvalgus välja", do("rgb", "off")),
+    (r"(what is on the screen|what's on the screen|show( me)?( the)? screen|screenshot|mis (on )?ekraanil|näita ekraani)\??",
+     lambda m: {"reply": t("Here is the screen"), "screen": me()}),
+    (r"(show (the )?desktop|minimize (all|everything)|minimeeri kõik|näita töölauda)", do("show_desktop")),
+    (r"(play (some )?music|mängi muusikat|pane muusika)", do("spotify")),
+    (r"(?:open|launch|start|ava|käivita) (.+)", open_app),
+]
+
+RULES[:0] = shutdown_rules()
+
+# these come first: "open 2" is not the name of a program
+RULES[:0] = [
+    (r"(?:найди|поищи|find|otsi) (?:мне |me |mulle )?(?:файл[ыа]? |files? |fail[ie]? )(.+)", find_files),
+    (r"(?:найди|поищи|find|otsi) (?:мне |me |mulle )?((?:фото|фотк|картинк|видео|документ|музык|песн|photo|picture|video|document|music|song|foto|pilt|dokument|muusika|laul)\w*(?: .+)?)", find_files),
+    (r"(?:открой|open|ava) (\d{1,2})", open_found),
+    (r"(?:отправь|скинь|send|saada) (\d{1,2})(?: (?:на телефон|мне|to (?:the |my )?phone|telefoni))?|(?:отправь|скинь) на телефон (\d{1,2})", send_found),
+]
+
+NUMBER, UNIT = r"(\d+)? ?", r"(%s)" % "|".join(sorted(UNITS, key=len, reverse=True))
+
+MORE = [
+    # timers
+    (rf"(?:через|in|after) {NUMBER}{UNIT} (.+)", in_time),
+    (rf"(.+) (?:через|in|after) {NUMBER}{UNIT}", then_in),
+    (rf"{NUMBER}{UNIT} pärast (.+)", in_time),
+    (r"(?:отмени|сбрось) (?:все )?таймер(?:ы)?|cancel (?:all )?timers?|tühista taimerid", cancel_timers),
+    # windows
+    (r"(?:закрой)(?: это| активное)? окно|close (?:this |the )?window|sulge aken", active("close")),
+    (r"сверни(?: это)?(?: окно)?|minimize(?: this)?(?: window)?|minimeeri(?: aken)?", active("minimize")),
+    (r"разверни(?: это)?(?: окно)?|maximize(?: this)?(?: window)?|maksimeeri(?: aken)?", active("maximize")),
+    (r"(?:перенеси|перемести|кинь)(?: окно)? на (?:другой|второй) (?:монитор|экран)|move (?:the )?window(?: to (?:the )?other (?:monitor|screen))?"
+     r"|liiguta aken(?: teisele ekraanile)?", active("move")),
+    (r"(?:окно )?на весь экран|(?:сделай )?(?:во )?весь экран|fullscreen|full screen|täisekraan", shortcut("Window Fullscreen")),
+    (r"(?:окно |прижми (?:окно )?)?(?:влево|на левую половину)|(?:window |snap )?left half|aken vasakule", shortcut("Window Quick Tile Left")),
+    (r"(?:окно |прижми (?:окно )?)?(?:вправо|на правую половину)|(?:window |snap )?right half|aken paremale", shortcut("Window Quick Tile Right")),
+    (r"(?:покажи )?все окна|обзор окон|overview|show all windows|näita kõiki aknaid", shortcut("Overview")),
+    (r"(?:следующий|другой) (?:рабочий )?стол|next desktop|järgmine töölaud", shortcut("Switch to Next Desktop")),
+    (r"предыдущий (?:рабочий )?стол|previous desktop|eelmine töölaud", shortcut("Switch to Previous Desktop")),
+    # keyboard, monitors and power
+    (r"(?:смени|переключи|поменяй) (?:раскладку|язык(?: ввода| клавиатуры)?)|(?:switch|change) (?:keyboard )?layout|vaheta klaviatuuri", next_layout),
+    (r"(?:оставь )?только правый (?:монитор|экран)|(?:only the )?right monitor only|ainult parem monitor", only_monitor("right")),
+    (r"(?:оставь )?только левый (?:монитор|экран)|(?:only the )?left monitor only|ainult vasak monitor", only_monitor("left")),
+    (r"(?:включи )?(?:оба|все) (?:монитора|мониторы|экрана|экраны)|(?:both|all) monitors(?: on)?|mõlemad monitorid", only_monitor("all")),
+    (r"(?:включи )?(?:режим )?производительност[ьи]|performance mode|jõudlusrežiim", power_mode("performance")),
+    (r"(?:включи )?(?:режим )?энергосбережени[яе]|тихий режим|power sav(?:er|ing)(?: mode)?|säästurežiim", power_mode("power-saver")),
+    (r"(?:включи )?(?:обычный|сбалансированный) режим|balanced mode|tavarežiim", power_mode("balanced")),
+    (r"(?:какой )?режим питания|power mode|toiterežiim", tell_power_mode),
+    (r"яркость на минимум|min brightness", lambda m: act({"action": "brightness", "arg": 0})),
+    # sound
+    (r"(?:(?:включи|переключи на|звук на|звук в) )?наушники|(?:sound to )?headphones|kõrvaklapid", output(HEADPHONES)),
+    (r"(?:(?:включи|переключи на|звук на) )?(?:колонки|динамики)|(?:sound to )?speakers|kõlarid", output(SPEAKERS, HEADPHONES)),
+    (r"(?:звук на|переключи звук на|sound to|heli) (.+)", output(None)),
+    (r"(?:громче|погромче) на (\d{1,3}) ?%?|louder by (\d{1,3})", louder("+")),
+    (r"(?:тише|потише) на (\d{1,3}) ?%?", louder("-")),
+    (r"(?:громкость )?на максимум|максимальная громкость|(?:max|full) volume|maksimaalne helitugevus", lambda m: volume("100%")),
+    (r"громкость (?:на )?половину|half volume|pool helitugevust", lambda m: volume("50%")),
+    (r"(?:громкость )?микрофона? (?:на )?(\d{1,3}) ?%?|(?:set )?mic(?:rophone)? (?:to )?(\d{1,3})",
+     lambda m: act({"action": "mic_volume", "arg": m[1] or m[2]})),
+    (r"яркость на максимум|max brightness", lambda m: act({"action": "brightness", "arg": 100})),
+    # questions about the computer
+    (r"статус|состояние компа|как комп|status|how is the (?:computer|pc)|arvuti olek", tell_status),
+    (r"сколько (?:свободного )?места(?: на диске)?|free (?:disk )?space|vaba ruum",
+     lambda m: said(t("{} GB free on disk", free_space()))),
+    (r"что (?:сейчас )?играет|что за (?:песня|трек)|what(?:'s| is) playing|mis mängib", tell_playing),
+    (r"какие окна(?: открыты)?|список окон|что открыто|(?:list )?open windows|avatud aknad", tell_windows),
+    (r"(?:какая )?громкость|volume|helitugevus", lambda m: said(level())),
+    # clipboard and messages
+    (r"что в буфере(?: обмена)?|what(?:'s| is) (?:in|on) the clipboard|mis on lõikelaual", tell_clipboard),
+    (r"(?:скопируй|в буфер) (.+)|copy (.+)", lambda m: act({"action": "clipboard", "arg": m[1] or m[2]})),
+    (r"(?:напиши на (?:комп|экран)|выведи сообщение) (.+)|show message (.+)", lambda m: act({"action": "notify", "arg": m[1] or m[2]})),
+    # sites
+    (r"(?:открой|зайди на|open|go to|ava) (.+)", open_site),
+    # programs by name; the last ones, so that everything more exact comes first
+    (r"(?:закрой|выруби|close|quit|sulge) (.+)", on_windows("close")),
+    (r"(?:сверни|minimize|minimeeri) (.+)", on_windows("minimize")),
+    (r"(?:переключись на|покажи|switch to|focus|lülitu) (.+)", on_windows("focus")),
+    (r"(?:что ты умеешь|что ты можешь|команды|помощь|help|commands|what can you do|abi|käsud)", help_text),
+]
+
+RULES += MORE
+
+def run_phrase(text, others):
+    """The reply to an instant command, or None for the assistant. others: words that mean another computer."""
+    phrase = text.lower().strip(" .!?").replace("ё", "е")
+    if any(word in phrase for word in others):
+        return None
+    for pattern, do in RULES:
+        m = re.fullmatch(pattern, phrase)
+        if m:
+            done = do(m)
+            if done is False:      # not for this rule after all
+                continue
+            return done if isinstance(done, dict) else {"reply": t("Done") + (f": {done}" if isinstance(done, str) and done else "")}
+    return None

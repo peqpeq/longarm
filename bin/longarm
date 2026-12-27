@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""The desktop app: longarm [--send FILE...]."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from longarm.desktop.app import main
+
+main()
