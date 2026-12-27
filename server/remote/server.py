@@ -1,0 +1,159 @@
+"""HTTP interface. Listens on the Tailscale address only; every request carries the token."""
+import base64, hmac, json, os, sys, urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from . import chat, screen, security, stream, usage
+from .actions import BUTTONS, act
+from .config import BLOCK, PORT, me, require, settings
+from .media import art
+from .network import wake
+from .power import unlock
+from .shell import run
+from .status import status
+from .windows import window, windows_with_icons
+
+def save_upload(stream_in, name, length):
+    folder = os.path.expanduser(settings()["downloads"])
+    os.makedirs(folder, exist_ok=True)
+    name = os.path.basename(name).lstrip(".")[:120] or "file"
+    stem, ext = os.path.splitext(name)
+    path, n = os.path.join(folder, name), 1
+    while os.path.exists(path):
+        path, n = os.path.join(folder, f"{stem}-{n}{ext}"), n + 1
+    with open(path, "xb") as f:
+        while length > 0:
+            chunk = stream_in.read(min(length, 1 << 20))
+            if not chunk:
+                os.unlink(path)
+                raise ValueError("передача оборвалась")
+            f.write(chunk)
+            length -= len(chunk)
+    run("notify-send", "--", "Файл с телефона", path)
+    return path
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 10
+    secret = ""
+
+    def reply(self, code, body):
+        self.send_bytes(json.dumps(body).encode(), "application/json", code)
+
+    def send_bytes(self, data, kind, code=200):
+        self.send_response(code)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        self.handle_safely(self.get)
+
+    def do_POST(self):
+        self.handle_safely(self.post)
+
+    def handle_safely(self, method):
+        if not hmac.compare_digest(self.headers.get("Authorization", "").encode(), f"Bearer {self.secret}".encode()):
+            return self.reply(403, {"error": "forbidden"})
+        if os.path.exists(BLOCK):
+            return self.reply(423, {"error": "доступ заблокирован на компьютере"})
+        try:
+            url = urllib.parse.urlsplit(self.path)
+            method(url.path, {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()})
+        except PermissionError as e:
+            self.reply(403, {"error": str(e)[:200]})
+        except Exception as e:
+            self.reply(500, {"error": str(e)[:200]})
+
+    def check_allowed(self, path):
+        """Features the owner switched off on this computer."""
+        feature = {"/screen": "screen", "/video": "screen", "/view": "screen", "/control": "input",
+                   "/clip": "clipboard", "/upload": "files"}.get(path)
+        if feature:
+            require(feature)
+
+    def get(self, path, query):
+        self.check_allowed(path)
+        if path == "/status":
+            self.reply(200, status())
+        elif path == "/screen":
+            security.VIEW.check(query.get("g", ""))
+            self.send_bytes(screen.screen(int(query.get("m", "0"))), "image/jpeg")
+        elif path == "/video":
+            security.VIEW.check(query.get("g", ""))
+            stream.serve(self, int(query.get("m", "0")), int(query.get("q", "-1")), query["g"])
+        elif path == "/usage":
+            self.reply(200, usage.summary())
+        elif path == "/challenge":
+            self.reply(200, security.challenge())
+        elif path == "/art":
+            self.send_bytes(art(), "image/*")
+        elif path == "/windows":
+            self.reply(200, {"windows": windows_with_icons(), "monitors": len(screen.outputs())})
+        elif path == "/clip":
+            self.reply(200, screen.clip_get())
+        else:
+            self.reply(404, {"error": "unknown"})
+
+    def post(self, path, query):
+        self.check_allowed(path)
+        length = int(self.headers.get("Content-Length") or 0)
+        if path == "/upload":
+            if not 0 <= length <= 4 << 30:
+                raise ValueError("слишком большой файл")
+            return self.reply(200, {"saved": save_upload(self.rfile, query.get("name", "file"), length)})
+        if length > (40 << 20 if path == "/clip" else 1 << 20):
+            raise ValueError("слишком длинный запрос")
+        body = json.loads(self.rfile.read(length) or b"{}")
+
+        if path == "/video-ctl":
+            if not stream.steer(body):
+                return self.reply(400, {"error": "непонятный ввод"})
+            return self.reply(200, {})
+        if path == "/enroll":
+            security.enroll(str(body.get("key", "")))
+            return self.reply(200, {})
+        if path == "/view":
+            security.signed("view", body)
+            return self.reply(200, {"grant": security.VIEW.new()})
+        if path == "/control":
+            security.signed("control", body)
+            return self.reply(200, {"grant": security.INPUT.new()})
+        if path == "/control-end":
+            security.INPUT.revoke(str(body.get("grant", "")))
+            return self.reply(200, {})
+        if path == "/wake":
+            wake(str(body.get("host", "")))
+            return self.reply(200, {})
+        if path == "/new-chat":
+            chat.forget()
+            return self.reply(200, {})
+        if path == "/ask":
+            return self.reply(200, chat.ask(str(body.get("text", "")), str(body.get("host") or me())))
+
+        # everything below changes the computer and answers with the fresh status
+        if path == "/unlock":
+            security.signed("unlock", body)
+            unlock()
+        elif path == "/clip":
+            if "image" in body:
+                screen.clip_set_image(base64.b64decode(body["image"]))
+            else:
+                screen.clip_set(str(body.get("text", "")))
+        elif path == "/act":
+            act(body)
+        elif path == "/window":
+            window(str(body.get("id", "")), str(body.get("op", "")))
+        elif path in BUTTONS:
+            BUTTONS[path]()
+        else:
+            return self.reply(404, {"error": "unknown"})
+        self.reply(200, status())
+
+
+def main():
+    Handler.secret = security.token()
+    host = sys.argv[1] if len(sys.argv) > 1 else run("tailscale", "ip", "-4")
+    if not host:
+        sys.exit("нет адреса Tailscale")
+    ThreadingHTTPServer((host, PORT), Handler).serve_forever()

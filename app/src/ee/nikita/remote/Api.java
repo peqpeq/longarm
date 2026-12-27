@@ -1,0 +1,55 @@
+package ee.nikita.remote;
+
+import android.content.Context;
+import java.io.*;
+import java.net.*;
+import org.json.JSONObject;
+
+/** Requests to the service on a computer (h is the index from Config). */
+final class Api {
+    static HttpURLConnection open(Context c, int h, String path, int readMs) throws IOException {
+        Config.Computer computer = Config.get(c, h);
+        HttpURLConnection u = (HttpURLConnection) new URL(computer.url + path).openConnection();
+        u.setConnectTimeout(3000);
+        u.setReadTimeout(readMs);
+        u.setRequestProperty("Authorization", "Bearer " + computer.token);
+        return u;
+    }
+
+    static void copy(InputStream in, OutputStream out) throws IOException {
+        byte[] buffer = new byte[1 << 16];
+        for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+    }
+
+    static byte[] read(HttpURLConnection u) throws Exception {
+        boolean ok = u.getResponseCode() == 200;
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (InputStream in = ok ? u.getInputStream() : u.getErrorStream()) { copy(in, out); }
+        if (!ok) throw new IOException(new JSONObject(out.toString("UTF-8")).optString("error", "ошибка"));
+        return out.toByteArray();
+    }
+
+    /** GET when body is null, POST otherwise. */
+    static JSONObject json(Context c, int h, String path, JSONObject body, int readMs) throws Exception {
+        HttpURLConnection u = open(c, h, path, readMs);
+        if (body != null) {
+            u.setRequestMethod("POST");
+            u.setDoOutput(true);
+            try (OutputStream o = u.getOutputStream()) { o.write(body.toString().getBytes("UTF-8")); }
+        }
+        return new JSONObject(new String(read(u), "UTF-8"));
+    }
+
+    static String explain(Exception e) {
+        return e instanceof ConnectException || e instanceof SocketTimeoutException
+            ? "Нет связи: проверьте Tailscale и что компьютер включён" : "Ошибка: " + e.getMessage();
+    }
+
+    /** A status object saying "the PC shut the phone out", or null for any other failure. */
+    static JSONObject blockedState(Exception e) {
+        if (e.getMessage() == null || !e.getMessage().contains("заблокирован")) return null;
+        try { return new JSONObject().put("blocked", true); } catch (Exception x) { return null; }
+    }
+
+    private Api() { }
+}

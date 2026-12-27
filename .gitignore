@@ -1,0 +1,6 @@
+app/build/
+app/key.jks
+app/assets/computers.json
+__pycache__/
+*.apk
+*.jks

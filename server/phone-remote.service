@@ -1,0 +1,8 @@
+[Unit]
+Description=Команды с телефона (только Tailscale)
+[Service]
+ExecStart=/usr/bin/python3 @ROOT@/server/agent.py
+Restart=on-failure
+RestartSec=10
+[Install]
+WantedBy=default.target

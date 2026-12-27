@@ -1,0 +1,420 @@
+package ee.nikita.remote;
+
+import android.app.Activity;
+import android.content.*;
+import android.content.pm.ActivityInfo;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.speech.RecognizerIntent;
+import android.view.*;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.*;
+import org.json.JSONObject;
+
+/** The shell: computer switcher, tabs, app lock and the state shared by the pages. */
+public class Main extends Activity {
+    static final int CHAT = 0, REMOTE = 1, SCREEN = 2, WINDOWS = 3, EXCHANGE = 4;
+    static final int HEAR = 2, PICK_FILES = 1, PICK_IMAGE = 3;
+    private static final String[] PAGES = {"Чат", "Пульт", "Экран", "Окна", "Обмен"};
+    private static final int[] PAGE_ICONS = {R.drawable.ic_chat, R.drawable.ic_remote, R.drawable.ic_screen,
+        R.drawable.ic_grid, R.drawable.ic_swap};
+
+    interface Job { void run(int h) throws Exception; }
+
+    Ui ui;
+    Security security;
+    ChatPage chat;
+    RemotePage remote;
+    ScreenPage screen;
+    WindowsPage windows;
+    ExchangePage exchange;
+
+    int host, page;
+    boolean resumed, locked = true, dragging;
+    boolean[] isLocked, monitorsOn;      // one per computer
+
+    private Page[] pages;
+    private final LinearLayout[] tabs = new LinearLayout[PAGES.length];
+    private LinearLayout[] hosts;
+    private TextView[] hostState, dots;
+    private LinearLayout root;
+    private View switcher, nav, lockView;
+    private long leftAt;
+    private Runnable pending;
+    private final Runnable tick = this::tick;
+
+    @Override public void onCreate(Bundle b) {
+        super.onCreate(b);
+        ui = new Ui(this);
+        security = new Security(this);
+        int count = Config.count(this);
+        isLocked = new boolean[count];
+        monitorsOn = new boolean[count];
+        java.util.Arrays.fill(monitorsOn, true);
+        hosts = new LinearLayout[count];
+        hostState = new TextView[count];
+        dots = new TextView[count];
+        if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackgroundColor(Ui.BG);
+        FrameLayout safe = new FrameLayout(this);
+        frame.addView(safe);
+        // insets for system bars and the keyboard are applied by hand: that also works in full screen
+        getWindow().setDecorFitsSystemWindows(false);
+        safe.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+            v.setPadding(i.left, i.top, i.right, i.bottom);
+            return insets;
+        });
+        root = ui.column();
+        root.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
+        safe.addView(root);
+
+        switcher = header();
+        root.addView(switcher, ui.lp(-1, -2, 0, 0, 0, 0, 10));
+
+        pages = new Page[]{chat = new ChatPage(this), remote = new RemotePage(this), screen = new ScreenPage(this),
+            windows = new WindowsPage(this), exchange = new ExchangePage(this)};
+        FrameLayout body = new FrameLayout(this);
+        for (Page p : pages) body.addView(p.view());
+        root.addView(body, ui.lp(-1, 0, 1, 0, 0, 0, 0));
+
+        nav = tabBar();
+        root.addView(nav, ui.lp(-1, -2, 0, 0, 8, 0, 0));
+
+        lockView = lockScreen();
+        frame.addView(lockView);
+
+        setContentView(frame);
+        selectHost(getIntent().getIntExtra("host", 0));
+        show(CHAT);
+        handle(getIntent());
+    }
+
+    /** Brand line and the computer switcher; both are hidden in full screen. */
+    private View header() {
+        LinearLayout header = ui.column();
+        LinearLayout brand = ui.line();
+        brand.setGravity(Gravity.CENTER);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.logo);
+        brand.addView(logo, ui.lp(30, 21, 0, 0, 0, 8, 0));
+        brand.addView(ui.wordmark(), ui.lp(75, 20, 0, 0, 0, 0, 0));
+        header.addView(brand, ui.lp(-1, -2, 0, 0, 0, 0, 8));
+        header.addView(hostSwitcher());
+        return header;
+    }
+
+    private View hostSwitcher() {
+        LinearLayout bar = ui.line();
+        bar.setPadding(ui.dp(4), 0, ui.dp(4), 0);
+        for (int i = 0; i < hosts.length; i++) {
+            final int n = i;
+            LinearLayout card = ui.line();
+            card.setPadding(ui.dp(16), ui.dp(7), ui.dp(10), ui.dp(7));
+            LinearLayout names = ui.column();
+            LinearLayout top = ui.line();
+            top.addView(ui.font(ui.text(Config.name(this, i), 15, Ui.TEXT), 600));
+            dots[i] = ui.text("●", 9, 0xFF5C5870);
+            top.addView(dots[i], ui.lp(-2, -2, 0, 6, 0, 0, 0));
+            names.addView(top);
+            hostState[i] = ui.text("…", 11, Ui.MUTED);
+            hostState[i].setSingleLine(true);
+            names.addView(hostState[i]);
+            card.addView(names, ui.lp(0, -2, 1, 0, 0, 0, 0));
+            card.setOnClickListener(x -> selectHost(n));
+            hosts[i] = card;
+            // one or two computers share the width, more of them scroll sideways
+            bar.addView(card, hosts.length <= 2 ? ui.lp(0, -2, 1, 0, 0, 0, 0) : ui.lp(150, -2, 0, 0, 0, 6, 0));
+        }
+        if (hosts.length <= 2) return bar;
+        HorizontalScrollView strip = new HorizontalScrollView(this);
+        strip.setHorizontalScrollBarEnabled(false);
+        strip.addView(bar);
+        return strip;
+    }
+
+    private View tabBar() {
+        LinearLayout bar = ui.line();
+        for (int i = 0; i < PAGES.length; i++) {
+            final int n = i;
+            LinearLayout tab = ui.column();
+            tab.setGravity(Gravity.CENTER);
+            tab.setPadding(0, ui.dp(7), 0, ui.dp(6));
+            LinearLayout.LayoutParams pill = ui.lp(56, 30, 0, 0, 0, 0, 2);
+            pill.gravity = Gravity.CENTER_HORIZONTAL;
+            tab.addView(ui.image(PAGE_ICONS[i]), pill);
+            TextView label = ui.text(PAGES[i], 11, Ui.TEXT);
+            label.setGravity(Gravity.CENTER);
+            tab.addView(label);
+            tab.setOnClickListener(x -> show(n));
+            tabs[i] = tab;
+            bar.addView(tab, ui.lp(0, -2, 1, 0, 0, 0, 0));
+        }
+        return bar;
+    }
+
+    private View lockScreen() {
+        LinearLayout lock = ui.column();
+        lock.setBackgroundColor(Ui.BG);
+        lock.setGravity(Gravity.CENTER);
+        lock.setClickable(true);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.logo);
+        lock.addView(logo, ui.lp(220, 151, 0, 0, 0, 0, 20));
+        lock.addView(ui.wordmark(), ui.lp(-1, 62, 0, 0, 0, 0, 10));
+        TextView tagline = ui.text("Your PC. Within reach.", 15, Ui.TEXT);
+        tagline.setGravity(Gravity.CENTER);
+        lock.addView(tagline, ui.lp(-1, -2, 0, 0, 0, 0, 48));
+        lock.addView(ui.button("Разблокировать", Ui.PICKED, this::authenticate), ui.lp(220, -2, 0, 0, 0, 0, 0));
+        return lock;
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        handle(i);
+    }
+
+    /** Requests from outside (widget, "Share"); they wait until the app is unlocked. */
+    private void handle(Intent i) {
+        Runnable r = null;
+        if (i.hasExtra("unlock")) r = () -> { selectHost(i.getIntExtra("host", 0)); show(REMOTE); confirm(host, "/unlock"); };
+        else if (i.hasExtra("chat")) r = () -> { show(CHAT); chat.focus(); };
+        else if (i.hasExtra("voice")) r = () -> { show(CHAT); listen(); };
+        else if (i.hasExtra("host")) r = () -> { selectHost(i.getIntExtra("host", 0)); show(REMOTE); };
+        else if (Intent.ACTION_SEND.equals(i.getAction())) r = () -> share(i);
+        if (r == null) return;
+        if (locked) pending = r; else r.run();
+    }
+
+    /** "Share" from another app: ask which computer gets it. */
+    private void share(Intent i) {
+        Uri uri = i.getParcelableExtra(Intent.EXTRA_STREAM);
+        String text = i.getStringExtra(Intent.EXTRA_TEXT);
+        if (hosts.length == 1) { sendShared(0, uri, text); return; }
+        String[] names = new String[hosts.length];
+        for (int h = 0; h < names.length; h++) names[h] = Config.name(this, h);
+        ui.choose("Куда отправить?", names, h -> sendShared(h, uri, text));
+    }
+
+    private void sendShared(int h, Uri uri, String text) {
+        selectHost(h);
+        show(EXCHANGE);
+        exchange.receiveShared(uri, text);
+    }
+
+    void show(int n) {
+        page = n;
+        for (int i = 0; i < pages.length; i++) {
+            pages[i].view().setVisibility(i == n ? View.VISIBLE : View.GONE);
+            ((ViewGroup) tabs[i]).getChildAt(0).setBackground(i == n ? ui.shape(Ui.PICKED, 15, 0) : null);
+            tabs[i].setAlpha(i == n ? 1f : 0.55f);
+        }
+        screen.updateLive();
+        pages[n].onShow();
+    }
+
+    void selectHost(int h) {
+        host = h >= 0 && h < hosts.length ? h : 0;
+        for (int i = 0; i < hosts.length; i++) hosts[i].setBackground(i == host ? ui.shape(Ui.TILE, 24, Ui.ACCENT) : null);
+        for (Page p : pages) p.onHostChanged();
+        refresh();
+        pages[page].onShow();
+    }
+
+    void setFullscreen(boolean on) {
+        switcher.setVisibility(on ? View.GONE : View.VISIBLE);
+        nav.setVisibility(on ? View.GONE : View.VISIBLE);
+        int side = on ? 0 : ui.dp(12), edge = on ? 0 : ui.dp(8);
+        root.setPadding(side, edge, side, edge);
+        setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        WindowInsetsController c = getWindow().getInsetsController();
+        c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        if (on) c.hide(WindowInsets.Type.systemBars()); else c.show(WindowInsets.Type.systemBars());
+    }
+
+    @Override public void onBackPressed() {
+        if (screen.isFull()) screen.setFull(false); else super.onBackPressed();
+    }
+
+    // ---------- app lock ----------
+
+    @Override protected void onStart() {
+        super.onStart();
+        if (leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > 30_000) locked = true;
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        leftAt = SystemClock.elapsedRealtime();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        resumed = true;
+        // the computers are only visible over Tailscale: ask it to connect (no-op when already connected)
+        sendBroadcast(new Intent("com.tailscale.ipn.CONNECT_VPN")
+            .setClassName("com.tailscale.ipn", "com.tailscale.ipn.IPNReceiver")
+            .addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES));
+        lockView.setVisibility(locked ? View.VISIBLE : View.GONE);
+        if (locked) authenticate();
+        lockView.removeCallbacks(tick);
+        lockView.post(tick);
+        screen.updateLive();
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        resumed = false;
+        lockView.removeCallbacks(tick);
+        screen.updateLive();
+    }
+
+    private void authenticate() { security.fingerprint("Отпечаток или пароль телефона", this::unlockApp); }
+
+    private void unlockApp() {
+        locked = false;
+        leftAt = 0;
+        lockView.setVisibility(View.GONE);
+        Runnable r = pending;
+        pending = null;
+        if (r != null) r.run();
+        refresh();
+        screen.updateLive();
+    }
+
+    private void tick() {
+        refresh();
+        lockView.postDelayed(tick, 4000);
+    }
+
+    // ---------- talking to the computers ----------
+
+    void say(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+
+    /** Run a network job for the selected computer in the background; failures become a toast. */
+    void go(Job job) {
+        final int h = host;
+        new Thread(() -> {
+            try { job.run(h); }
+            catch (Exception e) { runOnUiThread(() -> say(Api.explain(e))); }
+        }).start();
+    }
+
+    void command(String path) {
+        go(h -> {
+            JSONObject s = Api.json(this, h, path, new JSONObject(), 20000);
+            runOnUiThread(() -> apply(h, s));
+        });
+    }
+
+    void setLevel(String action, int value) {
+        go(h -> {
+            JSONObject s = Api.json(this, h, "/act", new JSONObject().put("action", action).put("arg", value), 5000);
+            runOnUiThread(() -> apply(h, s));
+        });
+    }
+
+    void toggleLock() {
+        if (isLocked[host]) confirm(host, "/unlock"); else command("/lock");
+    }
+
+    void toggleMonitors() { command(monitorsOn[host] ? "/monitors-off" : "/monitors-on"); }
+
+    /** Actions that need a yes (or a fingerprint, for unlocking). */
+    void confirm(int h, String path) {
+        String where = "«" + Config.name(this, h) + "»";
+        if (path.equals("/unlock")) {
+            security.signed(h, "unlock", "Разблокировать " + where, "/unlock", s -> apply(h, s));
+            return;
+        }
+        Runnable run = () -> new Thread(() -> {
+            try {
+                JSONObject s = Api.json(this, h, path, new JSONObject(), 8000);
+                String left = path.equals("/sleep") ? "спит" : path.equals("/poweroff") ? "выключен"
+                    : path.equals("/reboot") ? "перезагружается" : "";
+                getSharedPreferences("s", 0).edit().putString("left-" + Config.get(this, h).id, left).apply();
+                if (left.isEmpty()) runOnUiThread(() -> apply(h, s));
+            } catch (Exception e) { runOnUiThread(() -> say(Api.explain(e))); }
+        }).start();
+        String what = path.equals("/sleep") ? "Усыпить" : path.equals("/reboot") ? "Перезагрузить" : "Выключить";
+        ui.ask(what + " " + where + "?", new String[]{"Отмена", what},
+            path.equals("/poweroff") ? 0xFF8E2F45 : Ui.ACCENT, null, run);
+    }
+
+    /** Both computers: the online dots on top and the pages for the selected one. */
+    void refresh() {
+        if (locked) return;
+        for (int i = 0; i < hosts.length; i++) {
+            final int h = i;
+            new Thread(() -> {
+                JSONObject s;
+                try { s = Api.json(this, h, "/status", null, 4000); }
+                catch (Exception e) { s = Api.blockedState(e); }
+                final JSONObject r = s;
+                runOnUiThread(() -> apply(h, r));
+            }).start();
+        }
+    }
+
+    void apply(int h, JSONObject s) {
+        SharedPreferences p = getSharedPreferences("s", 0);
+        boolean blocked = s != null && s.optBoolean("blocked");
+        Remote.render(this, h, s);
+        if (blocked) s = null;
+        dots[h].setTextColor(s != null ? Ui.GOOD : blocked ? 0xFFFF5A67 : 0xFF5C5870);
+        String about;
+        if (s == null) {
+            String left = p.getString("left-" + Config.get(this, h).id, "");
+            about = blocked ? "отключён на компе" : left.isEmpty() ? "не в сети" : left;
+        } else {
+            if (p.contains("left-" + Config.get(this, h).id)) p.edit().remove("left-" + Config.get(this, h).id).apply();
+            isLocked[h] = s.optBoolean("locked");
+            monitorsOn[h] = s.optBoolean("monitors", true);
+            Wake.remember(this, h, s);
+            about = isLocked[h] ? "заблокирован" : !monitorsOn[h] ? "экраны погашены"
+                : "ЦП " + s.optInt("cpu") + "% · ОЗУ " + s.optInt("mem") + "%";
+        }
+        hostState[h].setText(about);
+        if (s != null && h == 0) chat.showUsage(s.optJSONObject("usage"));
+        if (h != host) return;
+        for (Page page : pages) page.onStatus(h, s, blocked, about);
+    }
+
+    // ---------- voice and files ----------
+
+    void listen() {
+        try {
+            startActivityForResult(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU"), HEAR);
+        } catch (ActivityNotFoundException e) {
+            say("На телефоне нет распознавания речи");
+        }
+    }
+
+    void hideKeyboard(View from) {
+        ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(from.getWindowToken(), 0);
+    }
+
+    void showKeyboard(View field, int delay) {
+        field.requestFocus();
+        field.postDelayed(() -> ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(field, 0), delay);
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        if (result != RESULT_OK || data == null) return;
+        if (request == HEAR) {
+            java.util.ArrayList<String> heard = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (heard == null || heard.isEmpty()) return;
+            if (page == SCREEN) screen.dictated(heard.get(0)); else chat.dictated(heard.get(0));
+        } else if (request == PICK_IMAGE) {
+            exchange.sendImage(data.getData());
+        } else if (data.getClipData() != null) {
+            for (int i = 0; i < data.getClipData().getItemCount(); i++) exchange.upload(data.getClipData().getItemAt(i).getUri());
+        } else {
+            exchange.upload(data.getData());
+        }
+    }
+}

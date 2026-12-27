@@ -1,0 +1,189 @@
+package ee.nikita.remote;
+
+import android.appwidget.AppWidgetManager;
+import android.content.*;
+import android.database.Cursor;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+import android.provider.MediaStore;
+import android.provider.OpenableColumns;
+import android.util.Base64;
+import android.view.*;
+import android.widget.*;
+import java.io.*;
+import java.net.HttpURLConnection;
+import java.net.URLEncoder;
+import org.json.JSONObject;
+
+/** Clipboard in both directions and files to the computer. */
+final class ExchangePage extends Page {
+    private final View root;
+    private EditText toPc, fromPc;
+    private ImageView fromImage;
+    private byte[] pcImage;
+
+    ExchangePage(Main app) {
+        super(app);
+        LinearLayout l = ui.column();
+        buildToComputer(ui.section(l, "На компьютер"));
+        buildFromComputer(ui.section(l, "С компьютера"));
+        LinearLayout files = ui.section(l, "Файлы");
+        files.addView(ui.button("Отправить файл или фото", Ui.TILE, () -> pick("*/*", Main.PICK_FILES)));
+
+        AppWidgetManager widgets = AppWidgetManager.getInstance(app);
+        ComponentName widget = new ComponentName(app, Remote.class);
+        if (widgets.getAppWidgetIds(widget).length == 0)
+            l.addView(ui.button("Добавить виджет на главный экран", Ui.TILE, () -> widgets.requestPinAppWidget(widget, null, null)));
+        root = ui.scroll(l);
+    }
+
+    @Override View view() { return root; }
+
+    @Override void onHostChanged() { fromPc.setText(""); }
+
+    private ClipboardManager clipboard() { return (ClipboardManager) app.getSystemService(Main.CLIPBOARD_SERVICE); }
+
+    private void pick(String type, int request) {
+        app.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(type).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, request == Main.PICK_FILES), request);
+    }
+
+    private EditText area(String hint) {
+        EditText e = ui.field(hint);
+        e.setMinLines(3);
+        e.setMaxLines(6);
+        e.setGravity(Gravity.TOP);
+        return e;
+    }
+
+    private void buildToComputer(LinearLayout to) {
+        toPc = area("Текст или ссылка");
+        to.addView(toPc, ui.lp(-1, -2, 0, 0, 0, 0, 8));
+        LinearLayout row = ui.line();
+        row.addView(ui.button("Вставить", Ui.TILE, this::paste), ui.lp(0, -2, 1, 0, 0, 6, 0));
+        row.addView(ui.button("Отправить в буфер", Ui.PICKED, () -> {
+            String s = toPc.getText().toString();
+            if (s.isEmpty()) app.say("Поле пустое"); else sendText(s);
+        }), ui.lp(0, -2, 2, 0, 0, 0, 0));
+        to.addView(row);
+        to.addView(ui.button("Отправить картинку в буфер", Ui.TILE, () -> pick("image/*", Main.PICK_IMAGE)),
+            ui.lp(-1, -2, 0, 0, 8, 0, 0));
+    }
+
+    private void buildFromComputer(LinearLayout from) {
+        fromPc = area("Здесь появится буфер компьютера");
+        from.addView(fromPc, ui.lp(-1, -2, 0, 0, 0, 0, 8));
+        fromImage = new ImageView(app);
+        fromImage.setAdjustViewBounds(true);
+        fromImage.setMaxHeight(ui.dp(220));
+        fromImage.setVisibility(View.GONE);
+        from.addView(fromImage, ui.lp(-1, -2, 0, 0, 0, 0, 8));
+        LinearLayout row = ui.line();
+        row.addView(ui.button("Получить", Ui.PICKED, () -> app.go(h -> {
+            JSONObject got = Api.json(app, h, "/clip", null, 30000);
+            app.runOnUiThread(() -> { if (h == app.host) received(got); });
+        })), ui.lp(0, -2, 2, 0, 0, 6, 0));
+        row.addView(ui.button("Копировать", Ui.TILE, this::copyToPhone), ui.lp(0, -2, 1, 0, 0, 0, 0));
+        from.addView(row);
+    }
+
+    private void paste() {
+        ClipData data = clipboard().getPrimaryClip();
+        if (data == null || data.getItemCount() == 0) { app.say("Буфер телефона пуст"); return; }
+        Uri uri = data.getItemAt(0).getUri();
+        String type = uri == null ? null : app.getContentResolver().getType(uri);
+        if (type != null && type.startsWith("image/")) sendImage(uri);
+        else toPc.setText(data.getItemAt(0).coerceToText(app));
+    }
+
+    private void copyToPhone() {
+        if (pcImage != null) { saveImage(); return; }
+        clipboard().setPrimaryClip(ClipData.newPlainText("pc", fromPc.getText()));
+        app.say("Скопировано на телефон");
+    }
+
+    /** Something came through "Share": a file is uploaded, text goes to the clipboard. */
+    void receiveShared(Uri uri, String text) {
+        if (uri != null) upload(uri);
+        else if (text != null) {
+            toPc.setText(text);
+            sendText(text);
+        }
+    }
+
+    private void sendText(String s) {
+        app.go(h -> {
+            Api.json(app, h, "/clip", new JSONObject().put("text", s), 5000);
+            app.runOnUiThread(() -> app.say("Текст в буфере компьютера"));
+        });
+    }
+
+    private void received(JSONObject got) {
+        pcImage = got.has("image") ? Base64.decode(got.optString("image"), Base64.DEFAULT) : null;
+        fromImage.setVisibility(pcImage != null ? View.VISIBLE : View.GONE);
+        fromPc.setVisibility(pcImage != null ? View.GONE : View.VISIBLE);
+        if (pcImage != null) fromImage.setImageBitmap(BitmapFactory.decodeByteArray(pcImage, 0, pcImage.length));
+        else {
+            fromPc.setText(got.optString("text"));
+            if (got.optString("text").isEmpty()) app.say("Буфер компьютера пуст");
+        }
+    }
+
+    /** A picture from the computer goes to the gallery (Pictures/longarm) and to the phone clipboard. */
+    private void saveImage() {
+        try {
+            ContentValues v = new ContentValues();
+            boolean jpeg = pcImage.length > 2 && (pcImage[0] & 255) == 0xFF;
+            v.put(MediaStore.Images.Media.DISPLAY_NAME, "pc-" + System.currentTimeMillis() + (jpeg ? ".jpg" : ".png"));
+            v.put(MediaStore.Images.Media.MIME_TYPE, jpeg ? "image/jpeg" : "image/png");
+            v.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/longarm");
+            Uri uri = app.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+            try (OutputStream o = app.getContentResolver().openOutputStream(uri)) { o.write(pcImage); }
+            clipboard().setPrimaryClip(ClipData.newUri(app.getContentResolver(), "pc", uri));
+            app.say("Картинка в буфере и в галерее");
+        } catch (Exception e) { app.say(Api.explain(e)); }
+    }
+
+    void sendImage(Uri uri) {
+        app.say("Отправляю картинку…");
+        app.go(h -> {
+            ByteArrayOutputStream all = new ByteArrayOutputStream();
+            try (InputStream in = app.getContentResolver().openInputStream(uri)) {
+                byte[] buffer = new byte[1 << 16];
+                for (int n; (n = in.read(buffer)) > 0; ) {
+                    all.write(buffer, 0, n);
+                    if (all.size() > 25 << 20) throw new IOException("картинка слишком большая");
+                }
+            }
+            String image = Base64.encodeToString(all.toByteArray(), Base64.NO_WRAP);
+            Api.json(app, h, "/clip", new JSONObject().put("image", image), 60000);
+            app.runOnUiThread(() -> app.say("Картинка в буфере компьютера"));
+        });
+    }
+
+    void upload(Uri uri) {
+        app.say("Отправляю…");
+        app.go(h -> {
+            String name = "file";
+            long size = -1;
+            try (Cursor c = app.getContentResolver().query(uri, null, null, null, null)) {
+                if (c != null && c.moveToFirst()) {
+                    name = c.getString(c.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME));
+                    int column = c.getColumnIndex(OpenableColumns.SIZE);
+                    if (column >= 0 && !c.isNull(column)) size = c.getLong(column);
+                }
+            }
+            if (size < 0) throw new IOException("не удалось узнать размер файла");
+            HttpURLConnection u = Api.open(app, h, "/upload?name=" + URLEncoder.encode(name, "UTF-8"), 120000);
+            u.setRequestMethod("POST");
+            u.setDoOutput(true);
+            u.setFixedLengthStreamingMode(size);
+            try (InputStream in = app.getContentResolver().openInputStream(uri); OutputStream out = u.getOutputStream()) {
+                Api.copy(in, out);
+            }
+            Api.read(u);
+            final String done = name;
+            app.runOnUiThread(() -> app.say(done + " лежит в Загрузки/phone"));
+        });
+    }
+}
