@@ -36,9 +36,16 @@ def codex(session, system, message):
         raise ValueError(t("Codex CLI is not installed on the computer"))
     os.makedirs(CACHE_DIR, mode=0o700, exist_ok=True)
     past = "".join(f"User: {asked}\nYou: {answered}\n" for asked, answered in session.history[-4:])
-    # it only has to answer: nothing may be written, run or remembered
+    # it only has to answer: no tools, nothing written or remembered, and none of the context Codex adds for programming
     args = [CODEX, "exec", "--json", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only",
-            "-c", "features.shell_tool=false", "-"]
+            "--ignore-user-config"]
+    for feature in ("shell_tool", "unified_exec", "apps", "plugins", "multi_agent"):
+        args += ["--disable", feature]
+    for option in ('model_reasoning_effort="low"', 'web_search="disabled"', "project_doc_max_bytes=0",
+                   "include_environment_context=false", "include_permissions_instructions=false",
+                   "include_apps_instructions=false", "skills.include_instructions=false"):
+        args += ["-c", option]
+    args.append("-")
     r = subprocess.run(args, input=f"{system}\n\n{past}{message}", cwd=CACHE_DIR, capture_output=True, text=True,
                        timeout=110)
     answer, tokens, failure = "", 0, ""
