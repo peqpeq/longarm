@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 24.2
 
 - Fixed the touchpad without the screen, broken since 24.0
 
