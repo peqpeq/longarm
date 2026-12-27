@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Icons in Windows for programs whose launcher is named differently from the window (IntelliJ IDEA, Steam games)
+
 ## 24.0
 
 First published release.

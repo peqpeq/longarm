@@ -31,14 +31,34 @@ def windows():
             found[i] = {"id": i, "app": app, "desktop": desk, "title": title}
     return list(found.values())
 
+APPLICATIONS = ("~/.local/share/applications", "/usr/share/applications")
+
+def entry_icon(path):
+    m = re.search(r"^Icon=(.+)$", open(path, errors="replace").read(), re.M)
+    return m[1].strip() if m else ""
+
+def matching_entry(app):
+    """The launcher of a window whose file is named differently: by the window class it declares, then by its name."""
+    plain = lambda text: re.sub(r"[\W_]", "", text.lower())
+    by_name = None
+    for d in APPLICATIONS:
+        for path in sorted(glob.glob(os.path.expanduser(d) + "/*.desktop")):
+            entry = open(path, errors="replace").read().split("\n[Desktop Action")[0]
+            key = lambda name: next(iter(re.findall(rf"^{name}=(.*)$", entry, re.M)), "").strip()
+            if key("StartupWMClass").lower() == app.lower():
+                return path
+            if not by_name and plain(key("Name")) == plain(app):
+                by_name = path
+    return by_name
+
 def icon_name(desktop, app):
     for base in (desktop, app, app.lower()):
-        for d in (os.path.expanduser("~/.local/share/applications"), "/usr/share/applications"):
-            path = f"{d}/{os.path.basename(base)}.desktop"
-            if base and os.path.exists(path):
-                m = re.search(r"^Icon=(.+)$", open(path, errors="replace").read(), re.M)
-                if m: return m[1].strip()
-    return app.lower() or "application-x-executable"
+        for d in APPLICATIONS:
+            path = f"{os.path.expanduser(d)}/{os.path.basename(base)}.desktop"
+            if base and os.path.exists(path) and entry_icon(path):
+                return entry_icon(path)
+    found = matching_entry(app) if app else None
+    return (found and entry_icon(found)) or app.lower() or "application-x-executable"
 
 def windows_with_icons():
     found = windows()

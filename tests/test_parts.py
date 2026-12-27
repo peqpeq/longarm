@@ -4,7 +4,7 @@ from unittest import mock
 
 from longarm.core import config
 from longarm.sharing import finder
-from longarm.system import offtimer, pad, ring
+from longarm.system import offtimer, pad, ring, windows
 
 
 class Finder(unittest.TestCase):
@@ -18,6 +18,19 @@ class Finder(unittest.TestCase):
                 self.assertEqual([f["name"] for f in finder.search("отчет")], ["Отчёт.pdf"])
                 self.assertEqual([f["name"] for f in finder.search("photo today")], ["cat.jpg"])
                 self.assertEqual(finder.search(""), [])
+
+
+class Icons(unittest.TestCase):
+    def test_launchers_named_differently_from_the_window(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for name, text in {"idea-1234": "Name=IntelliJ IDEA\nIcon=idea\nStartupWMClass=jetbrains-idea",
+                               "Dota 2": "Name=Dota 2\nIcon=steam_icon_570"}.items():
+                with open(f"{folder}/{name}.desktop", "w") as f:
+                    f.write("[Desktop Entry]\n" + text + "\n")
+            with mock.patch.object(windows, "APPLICATIONS", (folder,)):
+                self.assertEqual(windows.icon_name("", "jetbrains-idea"), "idea")
+                self.assertEqual(windows.icon_name("", "dota2"), "steam_icon_570")
+                self.assertEqual(windows.icon_name("", "Unknown"), "unknown")
 
 
 class Ring(unittest.TestCase):
