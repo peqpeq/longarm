@@ -36,6 +36,7 @@ QWidget#root, QDialog {{ background: {BG}; }}
 QScrollArea, QWidget#body {{ background: transparent; }}
 QToolTip {{ background: {SIDE}; border: 1px solid {OUTLINE}; }}
 QLabel#muted {{ color: {MUTED}; }}
+QFrame#banner {{ background: #241B3F; border: 1px solid {ACCENT}; border-radius: 16px; }}
 QFrame#card {{ background: #1A1721; border: 1px solid rgba(237,234,245,14); border-radius: 18px; }}
 QSlider::groove:horizontal {{ height: 6px; background: {OUTLINE}; border-radius: 3px; }}
 QSlider::sub-page:horizontal {{ background: {ACCENT}; border-radius: 3px; }}

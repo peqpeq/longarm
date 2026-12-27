@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (QFrame, QApplication, QButtonGroup, QHBoxLayout, QP
                              QWidget)
 
 import preferences, system, tailscale, tray
+from banner import Banner
 from devices_view import Devices
 from overview import Chats, Models, Quick, Spending
 from limits_view import Limits
@@ -126,6 +127,7 @@ class Window(QWidget):
         self.add_phone = AddPhone(self)
         self.join = Join(self)
         self.tailscale = TailscaleHelp(self)
+        self.banner = Banner(self)
         self.open(0)
         self.setMinimumSize(900, 600)
         self.resize(1040, 720)
@@ -140,6 +142,7 @@ class Window(QWidget):
         self.add_phone.place()
         self.tailscale.place()
         self.join.place()
+        self.banner.place()
 
     def use(self, computer):
         """Show another computer of the network."""

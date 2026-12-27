@@ -5,7 +5,7 @@ from PyQt6.QtCore import QSize, Qt, QTimer
 from PyQt6.QtWidgets import QHBoxLayout, QMessageBox, QVBoxLayout, QWidget
 
 import system
-from remote import devices, net, ring
+from remote import devices, net
 from remote.i18n import t
 from widgets import button, clear, icon, label
 
@@ -52,7 +52,7 @@ class Row(QWidget):
     def __init__(self, member, state, online, owner):
         super().__init__()
         self.member, self.owner = member, owner
-        # the dialogs run after the click is over, and belong to the list: a row is rebuilt while they are open
+        # actions run after the click is over, and belong to the list: a row is rebuilt while a dialog is open
         line = QHBoxLayout(self)
         line.setContentsMargins(0, 0, 0, 0)
         line.setSpacing(6)
@@ -109,18 +109,7 @@ class Devices(QWidget):
             self.column.addWidget(Row(member, state, online, self))
 
     def find(self, member):
-        ident = member["id"]
-        ring.call(ident)
-        if not ring.listening(ident):
-            QMessageBox.information(self, "longarm", t("The phone is not listening. On the phone open the settings of longarm "
-                                                       "and switch on “Ring when the computer asks”; Tailscale has to be on."))
-            return
-        box = QMessageBox(QMessageBox.Icon.Information, "longarm", t("The phone should be ringing now."), parent=self.window())
-        stop = box.addButton(t("Stop ringing"), QMessageBox.ButtonRole.AcceptRole)
-        box.addButton(t("Close"), QMessageBox.ButtonRole.RejectRole)
-        box.exec()
-        if box.clickedButton() == stop:
-            ring.stop(ident)
+        self.window().banner.ring(member)
 
     def remove(self, member):
         question = t("Remove “{}” from the network?", member["name"])
