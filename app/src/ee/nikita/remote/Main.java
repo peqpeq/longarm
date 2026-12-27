@@ -42,6 +42,7 @@ public class Main extends Activity {
     private View switcher, nav, lockView;
     private long leftAt;
     private Runnable pending;
+    private boolean askOnFocus;
     private final Runnable tick = this::tick;
 
     @Override public void onCreate(Bundle b) {
@@ -270,7 +271,10 @@ public class Main extends Activity {
             .setClassName("com.tailscale.ipn", "com.tailscale.ipn.IPNReceiver")
             .addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES));
         lockView.setVisibility(locked ? View.VISIBLE : View.GONE);
-        if (locked) authenticate();
+        // a fingerprint request made before the window has focus gets dropped by the system, and on some
+        // phones it then blocks every later one until a reboot
+        askOnFocus = locked;
+        if (locked && hasWindowFocus()) askFingerprint();
         lockView.removeCallbacks(tick);
         lockView.post(tick);
         screen.updateLive();
@@ -281,6 +285,16 @@ public class Main extends Activity {
         resumed = false;
         lockView.removeCallbacks(tick);
         screen.updateLive();
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused && askOnFocus) askFingerprint();
+    }
+
+    private void askFingerprint() {
+        askOnFocus = false;      // once per resume: closing the prompt gives the focus back
+        authenticate();
     }
 
     private void authenticate() { security.fingerprint("Отпечаток или пароль телефона", this::unlockApp); }

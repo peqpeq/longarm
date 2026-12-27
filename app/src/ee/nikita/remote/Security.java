@@ -17,6 +17,7 @@ final class Security {
     private static final String KEY = "pult-sign";
     private final Main app;
     private boolean prompting;
+    private CancellationSignal showing;
 
     Security(Main app) { this.app = app; }
 
@@ -27,12 +28,22 @@ final class Security {
 
     void fingerprint(String why, Runnable ok) {
         if (!((KeyguardManager) app.getSystemService(Main.KEYGUARD_SERVICE)).isDeviceSecure()) { ok.run(); return; }
-        if (prompting) return;
+        // The system may drop a prompt without telling (seen right after connecting a computer). A prompt
+        // that is really open takes the window focus, so with the focus here the old one is gone.
+        if (prompting && !app.hasWindowFocus()) return;
         prompting = true;
-        prompt(why, Authenticators.BIOMETRIC_WEAK).authenticate(new CancellationSignal(), app.getMainExecutor(),
+        if (showing != null) showing.cancel();
+        final CancellationSignal mine = showing = new CancellationSignal();
+        prompt(why, Authenticators.BIOMETRIC_WEAK).authenticate(mine, app.getMainExecutor(),
             new BiometricPrompt.AuthenticationCallback() {
-                @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { prompting = false; ok.run(); }
-                @Override public void onAuthenticationError(int code, CharSequence m) { prompting = false; }
+                @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) {
+                    if (mine != showing) return;
+                    prompting = false;
+                    ok.run();
+                }
+                @Override public void onAuthenticationError(int code, CharSequence m) {
+                    if (mine == showing) prompting = false;
+                }
             });
     }
 
