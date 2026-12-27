@@ -1,4 +1,4 @@
-"""Adding a phone: the panel with the address, a one time code and its QR code."""
+"""Adding a device: the panel with the address, a one time code and its QR code."""
 import shutil, subprocess
 
 from PyQt6.QtCore import Qt, QTimer
@@ -13,7 +13,7 @@ from remote.i18n import t
 
 
 class AddPhone(Drawer):
-    title = "Add a phone"
+    title = "Add a device"
 
     def __init__(self, window):
         super().__init__(window)
@@ -36,14 +36,14 @@ class AddPhone(Drawer):
             self.column.addStretch()
             return
         code = pairing.start()
-        for text, name in ((t("Install longarm on the phone, switch Tailscale on and press “Scan the QR code”."), "muted"),
+        for text, name in ((t("Phone: install longarm, switch Tailscale on and press “Scan the QR code”. Computer: open longarm and press “Join a network”."), "muted"),
                            (t("Or type it in. Address:"), "muted"), (address, "section"), (t("Code"), "muted"),
                            (code, "code")):
             self.column.addWidget(label(text, name))
         picture = self.qr(f"longarm://pair?a={address}&c={code}")
         if picture:
             self.column.addWidget(picture, alignment=Qt.AlignmentFlag.AlignCenter)
-        self.state = label(t("Waiting for the phone… The code works for 5 minutes."), "muted")
+        self.state = label(t("Waiting for the device… The code works for 5 minutes."), "muted")
         self.column.addWidget(self.state)
         self.column.addStretch()
         if system.apk():
@@ -64,7 +64,7 @@ class AddPhone(Drawer):
     def check(self):
         if not pairing.waiting():
             self.timer.stop()
-            self.state.setText(t("Done: the phone is connected (or the code expired)."))
+            self.state.setText(t("Done: the device is connected (or the code expired)."))
 
     def install(self):
         ok, output = system.install_apk()

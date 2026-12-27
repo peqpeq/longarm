@@ -29,7 +29,7 @@ English, Russian and Estonian, in the desktop app, the phone app, the widget and
 
 <img src="docs/desktop.png" alt="statistics view" width="360"> <img src="docs/settings.png" alt="settings view" width="360">
 
-**Statistics** has the quick buttons (add a phone, shut it out, service) and what the agent has spent, with a calendar of tokens per day.
+**Statistics** has the quick buttons (add a phone, shut the phone out, service) and what the agent has spent, with a calendar of tokens per day.
 **Settings** has the chat agent and model, what the phone may do, and the list of computers.
 
 | Agent | What it uses | Tokens counted |
@@ -91,6 +91,10 @@ missing before installing anything. Build the phone app if the Android SDK is he
 the package (or run desktop/install.sh on a non-Arch system), open the longarm desktop app and walk me
 through adding my phone. Ask me before every command that needs sudo, and do not print or upload the token.
 ```
+
+## The network
+
+Computers and phones join one network with a one time code. On a computer press **Add a device**; on the phone scan the QR code, on another computer press **Join a network** and type the address and the code. Every device gets a key of its own and the computers keep only hashes of the keys, sharing the list among themselves. Remove a device from the list and it is shut out; a computer that was asleep learns of it when it wakes. A phone controls every computer of the network, and a computer can use another one from its sidebar (player, volume, lock, monitors, sleep, clipboard, files, a screenshot). Phones cannot be controlled from a computer.
 
 ## Security
 

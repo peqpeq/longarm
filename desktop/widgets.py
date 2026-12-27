@@ -2,7 +2,7 @@
 from PyQt6.QtCore import QByteArray, QEvent, QObject, QRectF, QSize, Qt
 from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtSvg import QSvgRenderer
-from PyQt6.QtWidgets import (QAbstractButton, QButtonGroup, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+from PyQt6.QtWidgets import (QFrame, QAbstractButton, QButtonGroup, QHBoxLayout, QLabel, QLineEdit, QPushButton,
                              QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 from remote import config
@@ -31,6 +31,9 @@ QWidget#root, QDialog {{ background: {BG}; }}
 QScrollArea, QWidget#body {{ background: transparent; }}
 QToolTip {{ background: {SIDE}; border: 1px solid {OUTLINE}; }}
 QLabel#muted {{ color: {MUTED}; }}
+QSlider::groove:horizontal {{ height: 6px; background: {OUTLINE}; border-radius: 3px; }}
+QSlider::sub-page:horizontal {{ background: {ACCENT}; border-radius: 3px; }}
+QSlider::handle:horizontal {{ background: {TEXT}; width: 16px; margin: -5px 0; border-radius: 8px; }}
 QLabel#online {{ color: #5CD68A; }}
 QFrame#plate_on {{ background: rgba(70,200,120,46); border: 1px solid #46C878; border-radius: 14px; }}
 QFrame#plate_off {{ background: rgba(255,90,103,46); border: 1px solid #FF5A67; border-radius: 14px; }}
@@ -213,6 +216,18 @@ class Switch(QAbstractButton):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(TEXT) if on else QColor(MUTED))
         painter.drawEllipse(QRectF(track.x() + (21 if on else 3), track.y() + 3, 16, 16))
+
+
+def page_of(body):
+    """Make any widget a scrollable view."""
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    area.setFrameShape(QFrame.Shape.NoFrame)
+    body.setObjectName("body")
+    area.setWidget(body)
+    area.viewport().setAutoFillBackground(False)
+    body.setAutoFillBackground(False)
+    return area
 
 
 def page(title, *rows):

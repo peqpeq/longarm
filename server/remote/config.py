@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG_DIR = os.environ.get("LONGARM_CONFIG_DIR") or os.path.expanduser("~/.config/phone-remote")
 SETTINGS_FILE = CONFIG_DIR + "/config.json"
 TOKEN_FILE = CONFIG_DIR + "/token"
-PHONE_KEY = CONFIG_DIR + "/phone.pub"
+KEYS_DIR = CONFIG_DIR + "/keys"      # public keys of the members, for signatures
 BLOCK = CONFIG_DIR + "/blocked"      # while this file exists the phone is shut out
 CACHE_DIR = os.path.expanduser("~/.cache/phone-remote")
 CLAUDE = shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
@@ -23,7 +23,6 @@ AGENTS = ("claude", "ollama", "command", "none")
 DEFAULTS = {
     "id": socket.gethostname(),      # the phone signs requests for this id
     "name": socket.gethostname(),
-    "computers": [],                 # the other computers: id, name, address, mac, token (empty = same token)
     "downloads": "~/Downloads/phone",
     "notify_text": True,             # show the message itself, not only who wrote
     "agent": "claude",               # who answers what the quick rules do not understand
@@ -52,11 +51,6 @@ def save(values):
 
 def me():
     return settings()["id"]
-
-
-def computer(ident):
-    """Settings of another computer, or None."""
-    return next((c for c in settings()["computers"] if c.get("id") == ident), None)
 
 
 def require(feature):

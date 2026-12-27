@@ -46,33 +46,32 @@ final class Config {
         return computers;
     }
 
-    /** Add the computers received while connecting; a known id is replaced. */
-    static synchronized void add(Context c, JSONArray received) throws org.json.JSONException {
-        JSONArray list = saved(c);
-        next:
-        for (int n = 0; n < received.length(); n++) {
-            JSONObject one = received.getJSONObject(n);
-            new Computer(one);      // refuse incomplete entries
-            for (int i = 0; i < list.length(); i++) {
-                if (list.getJSONObject(i).getString("id").equals(one.getString("id"))) {
-                    list.put(i, one);
-                    continue next;
-                }
-            }
-            list.put(one);
-        }
-        save(c, list);
+    /** The computers received while connecting: they are the whole network. */
+    static synchronized void connect(Context c, JSONArray received, double version) throws org.json.JSONException {
+        for (int i = 0; i < received.length(); i++) new Computer(received.getJSONObject(i));      // refuse incomplete entries
+        prefs(c).edit().putString("version", String.valueOf(version)).apply();
+        save(c, received);
     }
 
-    static synchronized void remove(Context c, int h) {
-        JSONArray list = saved(c);
-        list.remove(h);
-        save(c, list);
+    /** A newer list from one of the computers; true when something on screen has to change. */
+    static synchronized boolean update(Context c, JSONArray received, double version) throws org.json.JSONException {
+        if (received.length() == 0 || version <= Double.parseDouble(prefs(c).getString("version", "0"))) return false;
+        String token = get(c, 0).token;
+        for (int i = 0; i < received.length(); i++) received.getJSONObject(i).put("token", token);
+        String before = describe(c);
+        connect(c, received, version);
+        return !describe(c).equals(before);
+    }
+
+    private static String describe(Context c) {
+        StringBuilder all = new StringBuilder();
+        for (Computer one : all(c)) all.append(one.id).append('|').append(one.name).append('|').append(one.url).append(';');
+        return all.toString();
     }
 
     static int count(Context c) { return all(c).size(); }
 
-    static Computer get(Context c, int h) { return all(c).get(h); }
+    static Computer get(Context c, int h) { return all(c).get(h < count(c) ? h : 0); }      // a widget may hold an old index
 
     static String name(Context c, int h) { return get(c, h).name; }
 

@@ -1,7 +1,8 @@
-"""Connecting a phone: the desktop app shows a short code, the phone trades it for the settings."""
+"""Connecting a device: a computer shows a short code, the newcomer trades it for a secret of its own."""
 import hmac, json, os, secrets, threading, time
 
-from .config import CONFIG_DIR, PHONE_KEY, PORT, TOKEN_FILE, settings
+from . import net
+from .config import CONFIG_DIR, PORT
 from .shell import run
 from .i18n import t
 
@@ -40,25 +41,19 @@ def stop():
         os.unlink(FILE)
 
 
-def address():
-    found = run("tailscale", "ip", "-4").split()
-    return found[0] if found else ""
+address = net.address
 
 
 def computers():
-    """What the phone needs to know: this computer first, then the others."""
-    values = settings()
-    with open(TOKEN_FILE) as f:
-        token = f.read().strip()
-    listed = [{"id": values["id"], "name": values["name"], "url": f"http://{address()}:{PORT}", "token": token}]
-    for c in values["computers"]:
-        if c.get("id") and c.get("address") and c["id"] != values["id"]:
-            listed.append({"id": c["id"], "name": c.get("name") or c["id"], "url": f"http://{c['address']}:{PORT}",
-                           "token": c.get("token") or token})
-    return listed
+    """The computers a phone can control, this one first."""
+    everyone = sorted((m for m in net.alive() if m["kind"] == "computer" and m.get("address")),
+                      key=lambda m: m["id"] != net.me())
+    return [{"id": m["id"], "name": m["name"], "url": f"http://{m['address']}:{PORT}"} for m in everyone]
 
 
-def redeem(code):
+def redeem(request, source):
+    """source is the Tailscale address the request came from."""
+    code = str(request.get("code", ""))
     with LOCK:
         state = _read()
         if not state:
@@ -68,8 +63,13 @@ def redeem(code):
             _write(state)
             raise PermissionError(t("wrong code"))
         stop()
-        # a newly connected phone has its own fingerprint key: forget the previous one
-        if os.path.exists(PHONE_KEY):
-            os.unlink(PHONE_KEY)
-    run("notify-send", "--", "longarm", t("Phone connected"))
-    return {"computers": computers()}
+    kind = "computer" if request.get("kind") == "computer" else "phone"
+    net.ensure_self()
+    ident, secret = net.add(str(request.get("id", ""))[:60], str(request.get("name", "")), kind, source,
+                            str(request.get("mac", ""))[:20])
+    net.sync_soon()
+    run("notify-send", "--", "longarm", t("Device connected"))
+    if kind == "computer":
+        return {"id": ident, "token": secret, "members": net.load()}
+    return {"id": ident, "token": secret, "version": net.version(),
+            "computers": [{**c, "token": secret} for c in computers()]}

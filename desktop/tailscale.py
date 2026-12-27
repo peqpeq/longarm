@@ -69,9 +69,9 @@ class TailscaleHelp(Drawer):
         self.found = state()
         self.column.addWidget(label(t("It is a free private network between your devices: the phone reaches the computer over it from anywhere."), "muted"))
         if self.found == "ready":
-            self.column.addWidget(label(t("● Tailscale is connected. You can add the phone.")))
+            self.column.addWidget(label(t("● Tailscale is connected. You can add devices.")))
             self.column.addStretch()
-            self.column.addWidget(button(t("Add a phone"), self.go_on, "primary"))
+            self.column.addWidget(button(t("Add a device"), self.go_on, "primary"))
             return
         self.column.addWidget(label(t(ABOUT[self.found])))
         if self.found in ("stopped", "off"):

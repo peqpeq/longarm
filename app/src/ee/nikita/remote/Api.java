@@ -48,8 +48,11 @@ final class Api {
 
     /** A status object saying "the PC shut the phone out", or null for any other failure. */
     static JSONObject blockedState(Exception e) {
-        if (e.getMessage() == null || !e.getMessage().contains(L.t("access is closed on this computer"))) return null;
-        try { return new JSONObject().put("blocked", true); } catch (Exception x) { return null; }
+        String why = e.getMessage() == null ? "" : e.getMessage();
+        boolean closed = why.contains(L.t("access is closed on this computer"));
+        boolean removed = why.contains(L.t("this device is not in the network: connect it again"));
+        if (!closed && !removed) return null;
+        try { return new JSONObject().put("blocked", true).put("removed", removed); } catch (Exception x) { return null; }
     }
 
     private Api() { }

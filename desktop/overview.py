@@ -20,7 +20,7 @@ class Quick(Section):
         self.power = tile(self.toggle_service)
         self.restart = tile(lambda: self.act("restart"))
         self.row(self.phone, self.block, self.power, self.restart)
-        for made, name, text in ((self.phone, "add", t("Add a phone")), (self.restart, "restart", t("Restart"))):
+        for made, name, text in ((self.phone, "add", t("Add a device")), (self.restart, "restart", t("Restart"))):
             made.setIcon(icon(name))
             made.setText(text)
 

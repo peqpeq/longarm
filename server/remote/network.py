@@ -1,7 +1,7 @@
 """Network facts about this computer and waking the other one."""
 import json, os, re, socket
 
-from .config import computer
+from . import net
 from .shell import run
 from .i18n import t
 
@@ -20,7 +20,7 @@ def wake_info():
 
 
 def wake(host):
-    other = computer(host) or {}
+    other = net.computer(host) or {}
     mac = other.get("mac", "").replace("-", ":").strip()
     if not re.fullmatch(r"([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}", mac):
         raise ValueError(t("the network address of this computer is unknown"))

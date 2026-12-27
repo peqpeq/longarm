@@ -1,13 +1,13 @@
-"""HTTP interface. Listens on the Tailscale address only; every request carries the token."""
-import base64, hmac, json, os, sys, urllib.parse
+"""HTTP interface. Listens on the Tailscale address only; every request carries the secret of a network member."""
+import base64, json, os, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import chat, chats, devices, i18n, notify, pairing, screen, security, stream, usage
+from . import chat, chats, devices, i18n, net, notify, pairing, screen, security, stream, usage
 from .actions import BUTTONS, act
 from .config import BLOCK, PORT, me, require, settings
 from .i18n import t
 from .media import art
-from .network import wake
+from .network import wake, wake_info
 from .power import unlock
 from .shell import run
 from .status import status
@@ -35,7 +35,7 @@ def save_upload(stream_in, name, length):
 
 class Handler(BaseHTTPRequestHandler):
     timeout = 10
-    secret = ""
+    member = None
 
     def reply(self, code, body):
         self.send_bytes(json.dumps(body).encode(), "application/json", code)
@@ -57,9 +57,11 @@ class Handler(BaseHTTPRequestHandler):
         i18n.use(self.headers.get("X-Language", ""))
         if self.command == "POST" and self.path == "/pair":       # the only request without a token
             return self.pair()
-        if not hmac.compare_digest(self.headers.get("Authorization", "").encode(), f"Bearer {self.secret}".encode()):
-            return self.reply(403, {"error": "forbidden"})
-        devices.seen(self.client_address[0])
+        header = self.headers.get("Authorization", "")
+        self.member = net.identify(header[7:]) if header.startswith("Bearer ") else None
+        if not self.member:
+            return self.reply(403, {"error": t("this device is not in the network: connect it again")})
+        devices.seen(self.member["id"])
         if os.path.exists(BLOCK):
             return self.reply(423, {"error": t("access is closed on this computer")})
         try:
@@ -73,9 +75,9 @@ class Handler(BaseHTTPRequestHandler):
     def pair(self):
         try:
             length = int(self.headers.get("Content-Length") or 0)
-            if not 0 < length <= 1000:
+            if not 0 < length <= 2000:
                 raise ValueError(t("unknown request"))
-            self.reply(200, pairing.redeem(str(json.loads(self.rfile.read(length)).get("code", ""))))
+            self.reply(200, pairing.redeem(json.loads(self.rfile.read(length)), self.client_address[0]))
         except PermissionError as e:
             self.reply(403, {"error": str(e)})
         except Exception as e:
@@ -98,6 +100,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/video":
             security.VIEW.check(query.get("g", ""))
             stream.serve(self, int(query.get("m", "0")), int(query.get("q", "-1")), query["g"])
+        elif path == "/network":
+            self.reply(200, {"version": net.version(), "computers": pairing.computers()})
         elif path == "/usage":
             self.reply(200, usage.summary())
         elif path == "/chats":
@@ -106,7 +110,7 @@ class Handler(BaseHTTPRequestHandler):
             found = chats.get(query.get("id", ""))
             self.reply(200, {"messages": found["messages"] if found else []})
         elif path == "/challenge":
-            self.reply(200, security.challenge())
+            self.reply(200, security.challenge(self.member["id"]))
         elif path == "/art":
             self.send_bytes(art(), "image/*")
         elif path == "/windows":
@@ -127,18 +131,23 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError(t("the request is too long"))
         body = json.loads(self.rfile.read(length) or b"{}")
 
+        if path == "/sync":      # computers tell each other who is in the network
+            if self.member["kind"] != "computer":
+                raise PermissionError("forbidden")
+            net.merge(body.get("members") or {})
+            return self.reply(200, {"members": net.load()})
         if path == "/video-ctl":
             if not stream.steer(body):
                 return self.reply(400, {"error": t("unknown input")})
             return self.reply(200, {})
         if path == "/enroll":
-            security.enroll(str(body.get("key", "")))
+            security.enroll(self.member["id"], str(body.get("key", "")))
             return self.reply(200, {})
         if path == "/view":
-            security.signed("view", body)
+            security.signed(self.member["id"], "view", body)
             return self.reply(200, {"grant": security.VIEW.new()})
         if path == "/control":
-            security.signed("control", body)
+            security.signed(self.member["id"], "control", body)
             return self.reply(200, {"grant": security.INPUT.new()})
         if path == "/control-end":
             security.INPUT.revoke(str(body.get("grant", "")))
@@ -160,7 +169,7 @@ class Handler(BaseHTTPRequestHandler):
 
         # everything below changes the computer and answers with the fresh status
         if path == "/unlock":
-            security.signed("unlock", body)
+            security.signed(self.member["id"], "unlock", body)
             unlock()
         elif path == "/clip":
             if "image" in body:
@@ -178,10 +187,22 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, status())
 
 
+def keep_in_step():
+    """This computer's entry stays current and the list is exchanged with the others."""
+    while True:
+        try:
+            net.ensure_self((wake_info() or {}).get("mac"))
+            net.sync()
+        except Exception as e:
+            print(f"network: {e}", file=sys.stderr)
+        time.sleep(60)
+
+
 def main():
-    Handler.secret = security.token()
     i18n.set_default(settings()["language"])
     host = sys.argv[1] if len(sys.argv) > 1 else run("tailscale", "ip", "-4")
     if not host:
         sys.exit("no Tailscale address")
+    net.ensure_self()
+    threading.Thread(target=keep_in_step, daemon=True).start()
     ThreadingHTTPServer((host, PORT), Handler).serve_forever()

@@ -48,7 +48,7 @@ public class Scanner extends Activity {
         View frame = new View(this);
         frame.setBackground(ui.shape(0, 24, Ui.ACCENT));
         root.addView(frame, new FrameLayout.LayoutParams(width * 3 / 4, width * 3 / 4, Gravity.CENTER));
-        TextView hint = ui.text(L.t("Point at the code in “Add a phone” on the computer"), 15, Ui.TEXT);
+        TextView hint = ui.text(L.t("Point at the code in “Add a device” on the computer"), 15, Ui.TEXT);
         hint.setGravity(Gravity.CENTER);
         hint.setBackground(ui.shape(Ui.PANEL, 18, 0));
         hint.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));

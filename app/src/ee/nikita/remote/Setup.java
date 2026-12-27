@@ -5,8 +5,10 @@ import android.content.Intent;
 import android.hardware.biometrics.BiometricManager.Authenticators;
 import android.hardware.biometrics.BiometricPrompt;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
+import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -32,7 +34,7 @@ public class Setup extends Activity {
         logo.setImageResource(R.drawable.logo);
         l.addView(logo, ui.lp(150, 103, 0, 0, 0, 0, 16));
         l.addView(ui.wordmark(), ui.lp(-1, 48, 0, 0, 0, 0, 24));
-        TextView how = ui.text(L.t("Open longarm on the computer and press “Add a phone”: scan the code or type the address and the code."), 14, Ui.MUTED);
+        TextView how = ui.text(L.t("Open longarm on a computer and press “Add a device”: scan the code or type the address and the code."), 14, Ui.MUTED);
         how.setGravity(Gravity.CENTER);
         l.addView(how, ui.lp(-1, -2, 0, 0, 0, 0, 18));
         network = ui.text("", 14, Ui.TEXT);
@@ -105,11 +107,16 @@ public class Setup extends Activity {
         if (c.length() != 6) { note.setText(L.t("The code has 6 digits")); return; }
         if (Config.count(this) == 0) { redeem(a, c); return; }
         // the phone already controls computers: a new one needs the owner
-        new BiometricPrompt.Builder(this).setTitle(L.t("Add the computer {}", a))
+        new BiometricPrompt.Builder(this).setTitle(L.t("Connect through {}", a))
             .setAllowedAuthenticators(Authenticators.BIOMETRIC_WEAK | Authenticators.DEVICE_CREDENTIAL).build()
             .authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
                 @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { redeem(a, c); }
             });
+    }
+
+    private String deviceName() {
+        String name = Settings.Global.getString(getContentResolver(), "device_name");
+        return name != null && !name.isEmpty() ? name : Build.MODEL;
     }
 
     private void redeem(String a, String c) {
@@ -122,9 +129,9 @@ public class Setup extends Activity {
                 u.setReadTimeout(10000);
                 u.setRequestMethod("POST");
                 u.setDoOutput(true);
-                u.getOutputStream().write(new JSONObject().put("code", c).toString().getBytes("UTF-8"));
+                u.getOutputStream().write(new JSONObject().put("code", c).put("kind", "phone").put("name", deviceName()).toString().getBytes("UTF-8"));
                 JSONObject reply = new JSONObject(new String(Api.read(u), "UTF-8"));
-                Config.add(this, reply.getJSONArray("computers"));
+                Config.connect(this, reply.getJSONArray("computers"), reply.getDouble("version"));
                 runOnUiThread(() -> {
                     startActivity(new Intent(this, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
                     finish();

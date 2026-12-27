@@ -16,11 +16,14 @@ import preferences, system, tailscale
 from devices_view import Devices
 from overview import Chats, Models, Quick, Spending
 from phone import AddPhone
+from join import Join
+from remote_view import RemoteView
+from remote import net
 from remote import i18n
 from remote.i18n import t
 from tailscale import TailscaleHelp
 from remote import config
-from widgets import STYLE, Weights, icon, label, page
+from widgets import page_of, STYLE, Weights, icon, label, page
 
 VIEWS = (("stats", "Statistics"), ("settings", "Settings"))
 
@@ -28,7 +31,7 @@ VIEWS = (("stats", "Statistics"), ("settings", "Settings"))
 class Sidebar(QWidget):
     """The logo, the lettering of the banner, the two views and the state of the service."""
 
-    def __init__(self, open_view):
+    def __init__(self, open_view, open_computer):
         super().__init__()
         self.setObjectName("side")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
@@ -49,7 +52,7 @@ class Sidebar(QWidget):
         slogan.setWordWrap(False)
         column.addWidget(slogan, alignment=Qt.AlignmentFlag.AlignHCenter)
         column.addSpacing(34)
-        group = QButtonGroup(self)
+        self.group = group = QButtonGroup(self)
         self.tabs = []
         for n, (picture, name) in enumerate(VIEWS):
             tab = QPushButton("  " + t(name))
@@ -63,7 +66,7 @@ class Sidebar(QWidget):
             column.addWidget(tab)
             self.tabs.append(tab)
         column.addSpacing(18)
-        self.devices = Devices()
+        self.devices = Devices(open_computer)
         column.addWidget(self.devices)
         column.addStretch()
         self.plate = QFrame()
@@ -75,11 +78,17 @@ class Sidebar(QWidget):
         inside.addWidget(self.note)
         column.addWidget(self.plate)
 
+    def choose(self, n):
+        self.group.setExclusive(False)
+        for k, tab in enumerate(self.tabs):
+            tab.setChecked(k == n)
+        self.group.setExclusive(True)
+
     def refresh(self):
         active = system.active()
         self.network = network = tailscale.state()
         phone = (t("Access is closed") if system.blocked()
-                 else t("Phone is paired") if Path(config.PHONE_KEY).exists() else t("No phone paired"))
+                 else t("Phones: {}", sum(m["kind"] == "phone" for m in net.alive())))
         self.state.setText(t("Service is running") if active else t("Service is stopped"))
         lines = [phone]
         if network != "ready":
@@ -101,17 +110,20 @@ class Window(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         quick, spending, models, chats = Quick(), Spending(), Models(), Chats()
         left, right = preferences.columns()
-        self.side = Sidebar(self.open)
-        self.live = [self.side, quick, spending, models, chats, right[1]]
+        self.side = Sidebar(self.open, self.use)
+        self.live = [self.side, quick, spending, models, chats]
         self.stack = QStackedWidget()
         self.stack.addWidget(page(t("Statistics"), quick, spending, ([models], [chats])))
         self.stack.addWidget(page(t("Settings"), (left, right)))
+        self.remote = RemoteView()
+        self.stack.addWidget(page_of(self.remote))
         outer = QHBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
         outer.addWidget(self.side)
         outer.addWidget(self.stack, 1)
         self.add_phone = AddPhone(self)
+        self.join = Join(self)
         self.tailscale = TailscaleHelp(self)
         self.open(0)
         self.setMinimumSize(900, 600)
@@ -126,10 +138,17 @@ class Window(QWidget):
         super().resizeEvent(event)
         self.add_phone.place()
         self.tailscale.place()
+        self.join.place()
+
+    def use(self, computer):
+        """Show another computer of the network."""
+        self.side.choose(-1)
+        self.stack.setCurrentIndex(2)
+        self.remote.show_computer(computer)
 
     def open(self, n):
         self.stack.setCurrentIndex(n)
-        self.side.tabs[n].setChecked(True)
+        self.side.choose(n)
 
     def refresh(self):
         for section in self.live:
@@ -159,6 +178,7 @@ def main():
     shot = sys.argv[1] == "--screenshot" if len(sys.argv) > 2 else False     # used for the README
     if not shot:
         system.first_run()
+        net.ensure_self()
     window = Window()
     window.show()
     if not shot and tailscale.state() != "ready":      # nothing works without it, so say it first

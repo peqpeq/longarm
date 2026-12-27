@@ -321,8 +321,24 @@ public class Main extends Activity {
         pending = null;
         if (r != null) r.run();
         refresh();
+        updateNetwork();
         screen.updateLive();
         chat.load();
+    }
+
+    /** Computers may have joined or left the network since last time. */
+    private void updateNetwork() {
+        new Thread(() -> {
+            for (int h = 0; h < hosts.length; h++) {
+                try {
+                    JSONObject network = Api.json(this, h, "/network", null, 4000);
+                    if (Config.update(this, network.getJSONArray("computers"), network.getDouble("version"))) {
+                        runOnUiThread(this::recreate);
+                    }
+                    return;
+                } catch (Exception ignored) { }      // asleep: ask the next one
+            }
+        }).start();
     }
 
     private void tick() {
@@ -403,13 +419,14 @@ public class Main extends Activity {
     void apply(int h, JSONObject s) {
         SharedPreferences p = getSharedPreferences("s", 0);
         boolean blocked = s != null && s.optBoolean("blocked");
+        boolean removed = blocked && s.optBoolean("removed");
         Remote.render(this, h, s);
         if (blocked) s = null;
         dots[h].setTextColor(s != null ? Ui.GOOD : blocked ? 0xFFFF5A67 : 0xFF5C5870);
         String about;
         if (s == null) {
             String left = p.getString("left-" + Config.get(this, h).id, "");
-            about = blocked ? L.t("access closed") : left.isEmpty() ? L.t("offline") : left;
+            about = removed ? L.t("connect again") : blocked ? L.t("access closed") : left.isEmpty() ? L.t("offline") : left;
         } else {
             if (p.contains("left-" + Config.get(this, h).id)) p.edit().remove("left-" + Config.get(this, h).id).apply();
             isLocked[h] = s.optBoolean("locked");

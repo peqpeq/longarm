@@ -1,6 +1,5 @@
 """Second view: the settings."""
 import os, sys
-from pathlib import Path
 
 from PyQt6.QtWidgets import QComboBox, QFileDialog, QMessageBox
 
@@ -49,24 +48,16 @@ class Permissions(Section):
 class Access(Section):
     def __init__(self):
         super().__init__(t("Access"))
-        self.unpair, = self.buttons((t("Unpair the fingerprint key"), self.unpair_phone))
-        if system.firewall_present():
-            self.label(t("If the phone cannot reach the computer, open the port (asks for a password)."), "muted")
-            self.buttons((t("Open the port for Tailscale"), self.open_port))
-        self.refresh()
-
-    def unpair_phone(self):
-        question = t("Unpair the phone's key? The next phone that sends a key is paired instead.")
-        if QMessageBox.question(self, "longarm", question) == QMessageBox.StandardButton.Yes:
-            Path(config.PHONE_KEY).unlink(missing_ok=True)
-            self.refresh()
+        self.label(t("If the phone cannot reach the computer, open the port (asks for a password)."), "muted")
+        self.buttons((t("Open the port for Tailscale"), self.open_port))
 
     def open_port(self):
         ok, output = system.open_port()
-        QMessageBox.information(self, "longarm", t("The port is open.") if ok else t("It did not work:\n{}", output[-300:]))
+        QMessageBox.information(self, "longarm",
+                                t("The port is open.") if ok else t("It did not work:\n{}", output[-300:]))
 
     def refresh(self):
-        self.unpair.setEnabled(os.path.exists(config.PHONE_KEY))
+        pass
 
 
 class Language(Section):
@@ -86,4 +77,7 @@ class Language(Section):
 
 def columns():
     """The two columns of the settings view."""
-    return [Assistant(), Permissions()], [Computers(), Access(), Language()]
+    right = [Computers(), Language()]
+    if system.firewall_present():
+        right.insert(1, Access())
+    return [Assistant(), Permissions()], right

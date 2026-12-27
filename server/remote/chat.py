@@ -1,15 +1,14 @@
 """Free text commands: simple phrases run directly, the rest goes to the chosen agent."""
-import json, re, time, urllib.parse, urllib.request
+import json, re, time, urllib.parse
 
 import discordctl
-from . import agents, chats, power, usage
+from . import agents, chats, net, power, usage
 from .actions import act
 from .audio import sinks, volume
-from .config import PORT, computer, me, require, settings
+from .config import me, require, settings
 from .i18n import t
 from .media import media
 from .power import locked
-from .security import token
 from .windows import apps, windows
 
 PROMPT = """You are the assistant that controls the user's computers from their phone. It is one continuous conversation: remember what
@@ -137,12 +136,12 @@ RULES += [
 
 def other_names():
     """Word stems that mean "another computer": such phrases are left to the agent."""
-    return ["ноут", "laptop", "sülear"] + [c["name"].lower()[:4] for c in settings()["computers"] if len(c.get("name", "")) > 2]
+    return ["ноут", "laptop", "sülear"] + [c["name"].lower()[:4] for c in net.computers() if len(c.get("name", "")) > 2]
 
 
 def system_prompt():
     values = settings()
-    computers = [values] + values["computers"]
+    computers = [values] + net.computers()
     names = "; ".join(f"{c['id']} = {c['name']}" for c in computers)
     return PROMPT % (names, values["id"], "; ".join(f"{k}={v}" for k, v in sorted(apps().items())))
 
@@ -159,12 +158,10 @@ def quick(text):
 
 def forward(target, step):
     """Run one step on another computer."""
-    other = computer(target)
-    if not other or not other.get("address"):
+    other = net.computer(target)
+    if not other:
         raise ValueError(t("this computer is not set up"))
-    request = urllib.request.Request(f"http://{other['address']}:{PORT}/act", json.dumps(step).encode(),
-                                     {"Authorization": f"Bearer {other.get('token') or token()}"})
-    urllib.request.urlopen(request, timeout=15).read()
+    net.call(other["address"], "/act", step, timeout=15)
 
 
 def ask(text, chosen, ident=""):
