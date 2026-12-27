@@ -5,8 +5,8 @@ from remote import config
 from remote.i18n import t
 from widgets import Switch, clear, label
 
-NAMES = {"web": "Search the internet", "read": "Read files", "run": "Ordinary commands: look around, start programs",
-         "danger": "Dangerous commands: change, delete, send"}
+NAMES = {"web": "Search the internet", "read": "Read files", "run": "Ordinary commands (change nothing)",
+         "danger": "Dangerous commands (any)"}
 # asked before these are switched on
 WARNINGS = {
     "read": "The assistant will be able to read any file of your user, keys and passwords in them included, "
@@ -39,7 +39,8 @@ class AgentAccess(QWidget):
             switch = Switch(t(name), granted[key], lambda on: None)
             switch.toggled.connect(lambda on, key=key, switch=switch: self.change(key, on, switch))
             self.column.addWidget(switch)
-        self.column.addWidget(label(t("Everything is off at first: then it can only use the actions of longarm."), "muted"))
+        self.column.addWidget(label(t("Without these switches the assistant only controls the computer: sound, windows, apps, "
+                                      "music, sleep. Turn on what you want it to do beyond that."), "muted"))
 
     def change(self, key, on, switch):
         warning = t(WARNINGS.get(key, ""))

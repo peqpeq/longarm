@@ -45,6 +45,12 @@ QLabel#command, QLabel#prompt {{ font-family: monospace; font-size: 12px; paddin
 QLabel#prompt {{ color: {ACCENT}; font-weight: bold; }}
 QPushButton#copy {{ border: none; border-radius: 7px; padding: 4px; min-width: 18px; min-height: 18px; }}
 QPushButton#copy:hover {{ background: {PICKED}; }}
+QFrame#model, QFrame#model_on {{ background: rgba(237,234,245,10); border: 1px solid {OUTLINE}; border-radius: 14px; }}
+QFrame#model:hover {{ border-color: rgba(124,77,255,130); }}
+QFrame#model_on {{ background: rgba(124,77,255,38); border: 1px solid {ACCENT}; }}
+QLabel#model_name {{ font-size: 15px; font-weight: 600; }}
+QLabel#badge {{ background: rgba(92,214,138,40); color: #5CD68A; border-radius: 8px; padding: 2px 8px; font-size: 11px; }}
+QLabel#spent {{ color: #B39DFF; font-size: 12px; }}
 QLabel#online {{ color: #5CD68A; }}
 QFrame#plate_on {{ background: rgba(70,200,120,46); border: 1px solid #46C878; border-radius: 14px; }}
 QFrame#plate_off {{ background: rgba(255,90,103,46); border: 1px solid #FF5A67; border-radius: 14px; }}

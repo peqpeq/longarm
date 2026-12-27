@@ -7,6 +7,7 @@ from calendar_view import Calendar
 from remote import chats, usage
 from widgets import Section, button, clear, icon, label, spaced, tile
 from remote.i18n import t
+from remote.models import title
 
 MONTH_OF = ["{} January {}", "{} February {}", "{} March {}", "{} April {}", "{} May {}", "{} June {}",
             "{} July {}", "{} August {}", "{} September {}", "{} October {}", "{} November {}", "{} December {}"]
@@ -114,8 +115,13 @@ class Models(Section):
         self.list = self.add(label("", "muted"))
 
     def refresh(self):
-        models = sorted(usage.summary()["models"].items(), key=lambda m: -m[1])
-        self.list.setText("\n".join(f"{name}: {spaced(tokens)}" for name, tokens in models) or t("Nothing yet."))
+        used = sorted(usage.summary()["models"].items(), key=lambda m: -m[1])
+        lines = []
+        for name, tokens in used:
+            average, requests = usage.average(name)
+            each = " · " + t("≈ {} tokens per request", spaced(average)) if requests else ""
+            lines.append(f"{title(name)}: {spaced(tokens)}{each}")
+        self.list.setText("\n".join(lines) or t("Nothing yet."))
 
 
 class Chats(Section):

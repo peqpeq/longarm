@@ -7,6 +7,12 @@ from .shell import run
 def volume(step):
     run("wpctl", "set-volume", "-l", "1.0", SINK, step)
 
+def level():
+    """Current volume as words for the assistant."""
+    out = run("wpctl", "get-volume", SINK)
+    found = re.search(r"([\d.]+)", out)
+    return (f"volume {round(float(found[1]) * 100)}%" if found else "volume unknown") + (", muted" if "MUTED" in out else "")
+
 def sinks():
     """Audio outputs as (id, short name, selected)."""
     part = run("wpctl", "status").split("Audio", 1)[-1].split("Sinks:", 1)[-1].split("Sources:", 1)[0]

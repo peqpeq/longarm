@@ -30,7 +30,8 @@ DEFAULTS = {
     "downloads": "~/Downloads/phone",
     "notify_text": True,             # show the message itself, not only who wrote
     "agent": "claude",               # who answers what the quick rules do not understand
-    "chat_model": "sonnet",
+    "models": {},                    # chosen model per agent
+    "chat_model": "sonnet",          # the single choice of earlier versions
     "language": "",                  # "" follows the system; "en", "ru", "et"
     "agent_command": "",             # for agent "command": reads the prompt on stdin, prints the answer
     "ollama_url": "http://127.0.0.1:11434",

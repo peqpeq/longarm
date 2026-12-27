@@ -1,7 +1,7 @@
 """The assistant behind the chat: Claude CLI, a local Ollama model or any command of your own."""
 import json, os, shlex, subprocess, urllib.request
 
-from . import usage
+from . import models, usage
 from .config import CACHE_DIR, CLAUDE, CODEX, access, settings
 from .i18n import t
 
@@ -11,7 +11,7 @@ class Session:
 
     def __init__(self, claude_id=None, history=()):
         self.claude_id = claude_id
-        self.history = [list(pair) for pair in history]      # (user message, answer) for stateless agents
+        self.history = [list(pair) for pair in history]      # (what the user said, answer) for agents without memory
 
 
 def with_tools(system, granted):
@@ -39,7 +39,11 @@ def claude(session, system, message):
     os.makedirs(CACHE_DIR, mode=0o700, exist_ok=True)
     granted = access("claude")
     tools = ",".join(dict.fromkeys(name for key, names in CLAUDE_TOOLS.items() if granted[key] for name in names.split(",")))
-    args = [CLAUDE, "-p", "--model", settings()["chat_model"], "--tools", tools, "--strict-mcp-config",
+    model = models.chosen("claude")
+    if not session.claude_id and session.history:      # a conversation started over: tell it what was said
+        past = "".join(f"User: {asked}\nYou: {answered}\n" for asked, answered in session.history[-4:])
+        message = f"[earlier in this chat]\n{past}[now]\n{message}"
+    args = [CLAUDE, "-p", "--model", model, "--tools", tools, "--strict-mcp-config",
             "--setting-sources", "", "--output-format", "json", "--system-prompt", with_tools(system, granted)]
     if tools:      # nobody is there to answer a permission question: the switches were the answer
         allowed = tools.split(",")
@@ -52,7 +56,7 @@ def claude(session, system, message):
         args += ["--resume", session.claude_id]
     r = subprocess.run(args, input=message, cwd=CACHE_DIR, capture_output=True, text=True, timeout=110)
     out = json.loads(r.stdout)
-    tokens = usage.record_claude(out, settings()["chat_model"])
+    tokens = usage.record_claude(out, model)
     if out.get("is_error"):
         session.claude_id = None
         raise ValueError(str(out.get("result"))[:200])
@@ -82,9 +86,15 @@ def codex(session, system, message):
                    "include_environment_context=false", "include_permissions_instructions=false",
                    "include_apps_instructions=false", "skills.include_instructions=false"):
         args += ["-c", option]
-    args.append("-")
-    system = with_tools(system, granted)
-    r = subprocess.run(args, input=f"{system}\n\n{past}{message}", cwd=CACHE_DIR, capture_output=True, text=True,
+    model = models.chosen("codex")
+    if model:
+        args += ["-m", model]
+    # our instructions replace the programming ones Codex would send, which halves the tokens
+    instructions = CACHE_DIR + "/codex-instructions.md"
+    with open(instructions, "w") as f:
+        f.write(with_tools(system, granted))
+    args += ["-c", f"model_instructions_file={json.dumps(instructions)}", "-"]
+    r = subprocess.run(args, input=past + message, cwd=CACHE_DIR, capture_output=True, text=True,
                        timeout=110)
     answer, tokens, failure = "", 0, ""
     for line in r.stdout.splitlines():
@@ -100,7 +110,7 @@ def codex(session, system, message):
         elif event.get("type") in ("error", "turn.failed"):
             failure = str(event.get("message") or event.get("error"))
     if tokens:
-        usage.record(tokens, model="chatgpt")
+        usage.record(tokens, model=model or "chatgpt")
     if not answer:
         raise ValueError((failure or r.stderr.strip())[-200:] or t("the agent failed"))
     return answer, tokens
@@ -112,7 +122,7 @@ def ollama(session, system, message):
         messages += [{"role": "user", "content": asked}, {"role": "assistant", "content": answered}]
     messages.append({"role": "user", "content": message})
     # no long reasoning, JSON only, a small context, and the video memory is freed soon after
-    body = {"model": settings()["chat_model"], "messages": messages, "stream": False, "think": False, "format": "json",
+    body = {"model": models.chosen("ollama"), "messages": messages, "stream": False, "think": False, "format": "json",
             "options": {"num_ctx": 8192}, "keep_alive": "2m"}
     request = urllib.request.Request(settings()["ollama_url"].rstrip("/") + "/api/chat", json.dumps(body).encode(),
                                      {"Content-Type": "application/json"})
@@ -144,5 +154,6 @@ def answer(session, system, message):
     if not backend:
         raise ValueError(t("the agent is off: only the simple commands work"))
     text, tokens = backend(session, system, message)
-    session.history = session.history[-8:] + [(message, text)]
+    # the state and the lists are stale by the next turn: remember only what was said
+    session.history = session.history[-8:] + [(message.rsplit("User: ", 1)[-1], text)]
     return text, tokens

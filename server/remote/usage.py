@@ -25,6 +25,8 @@ def _count(**added):
         if model:
             models = day.setdefault("models", {})
             models[model] = models.get(model, 0) + added.get("tokens", 0)
+            counts = day.setdefault("model_requests", {})
+            counts[model] = counts.get(model, 0) + 1
         os.makedirs(CONFIG_DIR, mode=0o700, exist_ok=True)
         with open(FILE, "w") as f:
             json.dump(days, f)
@@ -54,6 +56,17 @@ def _total(picked):
     total = {key: sum(day.get(key, 0) for day in picked) for key in ("tokens", "cost", "requests", "quick")}
     total["cost"] = round(total["cost"], 4)
     return total
+
+
+def average(model):
+    """(tokens per request, requests) of a model, over the days that counted its requests."""
+    tokens = requests = 0
+    for day in load().values():
+        count = day.get("model_requests", {}).get(model, 0)
+        if count:
+            requests += count
+            tokens += day.get("models", {}).get(model, 0)
+    return (round(tokens / requests) if requests else 0), requests
 
 
 def summary():

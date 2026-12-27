@@ -1,12 +1,12 @@
 """Settings of the agent that answers the chat."""
-import json, urllib.request
-
 from PyQt6.QtWidgets import QComboBox
 
 from remote import config
 from widgets import Section, store
 from agent_setup import AgentSetup
 from agent_access import AgentAccess
+from model_cards import ModelCards
+from remote.models import ollama_models
 from remote.i18n import t
 
 AGENTS = [("claude", "Claude"), ("codex", "ChatGPT"), ("ollama", "Ollama"), ("command", "Command"), ("none", "Nobody")]
@@ -15,15 +15,6 @@ ABOUT = {"claude": "Claude Code you are signed in to on this computer. Spends to
          "ollama": "A model on this computer: free, Ollama has to be installed.",
          "command": "Any program: reads the request on stdin, prints the answer.",
          "none": "Only the built-in commands (“pause”, “turn off monitors”…). Free."}
-CLAUDE_MODELS = ["haiku", "sonnet", "opus"]
-
-
-def ollama_models():
-    try:
-        url = config.settings()["ollama_url"].rstrip("/") + "/api/tags"
-        return [m["name"] for m in json.load(urllib.request.urlopen(url, timeout=1))["models"]]
-    except (OSError, ValueError, KeyError):
-        return []
 
 
 class Assistant(Section):
@@ -36,9 +27,7 @@ class Assistant(Section):
         chooser.setCurrentIndex(keys.index(values["agent"]) if values["agent"] in keys else 0)
         chooser.activated.connect(lambda n: self.choose(keys[n]))
         self.about = self.label("", "muted")
-        self.model_caption = self.label(t("Model"), "muted")
-        self.model = self.add(QComboBox())
-        self.model.textActivated.connect(lambda name: store("chat_model", name))
+        self.cards = self.add(ModelCards())
         self.url = self.field(t("Ollama address"), values["ollama_url"], lambda v: store("ollama_url", v))
         self.url_caption = self.column.itemAt(self.column.indexOf(self.url) - 1).widget()
         self.command = self.field(t("Command"), values["agent_command"], lambda v: store("agent_command", v),
@@ -58,6 +47,7 @@ class Assistant(Section):
         if not self.isVisible():
             return
         agent = config.settings()["agent"]
+        self.cards.show_models(agent)
         if agent == "ollama" and ollama_models() != self.models:
             self.show_agent(agent)
         else:
@@ -66,19 +56,10 @@ class Assistant(Section):
     def show_agent(self, agent):
         """Only what matters for the chosen agent."""
         self.about.setText(t(ABOUT.get(agent, "")))
-        models = CLAUDE_MODELS if agent == "claude" else ollama_models() if agent == "ollama" else []
-        self.models = models
+        self.models = models = ollama_models() if agent == "ollama" else []
         self.setup.show_steps(agent, models)
         self.access.show_access(agent)
-        current = config.settings()["chat_model"]
-        if models and current not in models:
-            current = "sonnet" if agent == "claude" else models[0]
-            store("chat_model", current)
-        self.model.clear()
-        self.model.addItems(models)
-        self.model.setCurrentText(current)
-        for widget in (self.model, self.model_caption):
-            widget.setVisible(bool(models))
+        self.cards.show_models(agent)
         for widget in (self.url, self.url_caption):
             widget.setVisible(agent == "ollama")
         for widget in (self.command, self.command_caption):
