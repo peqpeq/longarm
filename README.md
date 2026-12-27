@@ -146,6 +146,7 @@ art/                     icon and banner, with the scripts that make the app res
 
 ```sh
 python -m unittest          # no phone or desktop session needed
+python3 scripts/eval_model.py --fresh    # how well the local model understands commands
 sh app/build.sh             # app/build/longarm.apk
 ```
 

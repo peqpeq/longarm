@@ -1,12 +1,9 @@
 """Cheap chat: the local model handles plain commands, everything else goes to the main assistant."""
 import json, re
 
-from longarm.assistant import agents, models, usage
-from longarm.system.actions import PLAIN, WITH_ARGUMENT
+from longarm.assistant import agents, local, models, usage
 from longarm.core.config import settings
 
-ACTIONS = {*PLAIN, *WITH_ARGUMENT, "play", "scene", "screenshot", "unlock", "focus_window", "close_window",
-           "minimize_window", "maximize_window", "move_window"}
 ESCALATE = """
 You are the first, small assistant: you only carry out plain commands with the actions above. For a question, a search for
 facts, writing, anything vague or anything you are not sure about, answer only {"escalate":true}."""
@@ -23,7 +20,7 @@ def plan(answer):
     try:
         read = json.loads(found[0])
         steps = read["steps"]
-        if read.get("escalate") or not steps or any(step.get("action") not in ACTIONS for step in steps):
+        if read.get("escalate") or not steps or any(step.get("action") not in local.ACTIONS for step in steps):
             return None
         return read
     except (TypeError, ValueError, KeyError, AttributeError):
@@ -34,7 +31,7 @@ def attempt(session, system, message):
     """The answer as text, or None when the main assistant should take over."""
     trial = agents.Session(history=session.history)
     try:
-        answer, _ = agents.ollama(trial, system + ESCALATE, message, free=True, timeout=40)
+        answer, _ = agents.ollama(trial, system + ESCALATE, message, free=True, timeout=40, escalate=True)
     except (OSError, ValueError, KeyError):
         return None
     if not plan(answer):

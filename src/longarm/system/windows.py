@@ -1,4 +1,5 @@
 """Open windows (through a KWin script) and installed applications."""
+from pathlib import Path
 import glob, json, os, re, subprocess, sys, tempfile, threading, time
 
 from longarm.paths import helper
@@ -34,7 +35,7 @@ def windows():
 APPLICATIONS = ("~/.local/share/applications", "/usr/share/applications")
 
 def entry_icon(path):
-    m = re.search(r"^Icon=(.+)$", open(path, errors="replace").read(), re.M)
+    m = re.search(r"^Icon=(.+)$", Path(path).read_text(errors="replace"), re.M)
     return m[1].strip() if m else ""
 
 def matching_entry(app):

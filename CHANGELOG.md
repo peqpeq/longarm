@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The local model answers in a fixed shape and gets examples: far fewer wrong or broken commands
+- A malformed answer of any agent no longer fails the request
+- `scripts/eval_model.py` measures how well a local model understands commands
 - Icons in Windows for programs whose launcher is named differently from the window (IntelliJ IDEA, Steam games)
 
 ## 24.0

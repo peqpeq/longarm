@@ -1,7 +1,7 @@
 """The assistant behind the chat: Claude CLI, a local Ollama model or any command of your own."""
 import json, os, shlex, subprocess, urllib.request
 
-from longarm.assistant import models, usage
+from longarm.assistant import local, models, usage
 from longarm.core.config import CACHE_DIR, CLAUDE, CODEX, access, settings
 from longarm.core.i18n import t
 
@@ -133,14 +133,14 @@ def codex(session, system, message):
     return answer, tokens
 
 
-def ollama(session, system, message, free=False, timeout=110):
-    messages = [{"role": "system", "content": system}]
+def ollama(session, system, message, free=False, timeout=110, escalate=False):
+    messages = [{"role": "system", "content": system + local.EXAMPLES}]
     for asked, answered in session.history[-6:]:
         messages += [{"role": "user", "content": asked}, {"role": "assistant", "content": answered}]
     messages.append({"role": "user", "content": message})
-    # no long reasoning, JSON only, a small context, and the video memory is freed soon after
-    body = {"model": models.chosen("ollama"), "messages": messages, "stream": False, "think": False, "format": "json",
-            "options": {"num_ctx": 8192}, "keep_alive": "2m"}
+    # no long reasoning, an answer that fits the schema, a small context, and the video memory is freed soon after
+    body = {"model": models.chosen("ollama"), "messages": messages, "stream": False, "think": False,
+            "format": local.schema(escalate), "options": {"num_ctx": 8192, "temperature": 0}, "keep_alive": "2m"}
     request = urllib.request.Request(settings()["ollama_url"].rstrip("/") + "/api/chat", json.dumps(body).encode(),
                                      {"Content-Type": "application/json"})
     out = json.load(urllib.request.urlopen(request, timeout=timeout))

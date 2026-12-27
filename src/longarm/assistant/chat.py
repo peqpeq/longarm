@@ -99,6 +99,18 @@ def forward(target, step):
     net.call(other["address"], "/act", step, timeout=15)
 
 
+def read_plan(answer):
+    """(plan, its usable steps, whether some were unreadable); no plan when the answer is not a JSON object."""
+    found = re.search(r"\{.*\}", answer, re.S)
+    try:
+        plan = json.loads(found[0])
+        listed = plan.get("steps") or []
+        steps = [step for step in listed[:8] if isinstance(step, dict) and isinstance(step.get("action"), str)]
+        return plan, steps, len(steps) < len(listed[:8])
+    except (TypeError, ValueError, KeyError, AttributeError):
+        return None, [], False
+
+
 def ask(text, chosen, ident="", member="", approved=False):
     chat = chats.get(ident) or chats.new()
     done = rules.run_phrase(text, other_names()) if chosen == me() and not approved else None
@@ -140,10 +152,9 @@ def ask(text, chosen, ident="", member="", approved=False):
         chats.add(chat["id"], text, reply, tokens, claude_id=session.claude_id, history=session.history, note=note)
         return {"reply": reply, "confirm": list(confirm), "screen": screen, "tokens": tokens, "chat": chat["id"]}
 
-    m = re.search(r"\{.*\}", answer, re.S)
-    if not m:
+    plan, steps, unreadable = read_plan(answer)
+    if plan is None:
         return finish(answer.strip()[:1000])
-    plan = json.loads(m[0])
     if "danger" in (plan.get("need") or []):
         if approved:
             return finish(plan.get("reply") or t("It did not work: {}", "danger"))
@@ -151,7 +162,7 @@ def ask(text, chosen, ident="", member="", approved=False):
         shown = t("This needs your fingerprint:") + "\n" + str(plan.get("reply", ""))[:600]
         return {**finish(shown), "approve": held}
     errors, confirm, show = [], [], None
-    for step in plan.get("steps", [])[:8]:
+    for step in steps:
         try:
             target = step.get("target", me())
             if step.get("action") == "screenshot":
@@ -165,7 +176,9 @@ def ask(text, chosen, ident="", member="", approved=False):
                 forward(target, step)
         except Exception as e:
             errors.append(f"{step.get('action')}: {e}")
-    reply = plan.get("reply", t("Done"))
+    if unreadable:
+        errors.append(t("part of the answer could not be read"))
+    reply = str(plan.get("reply") or (t("Done") if steps else t("I cannot do that")))
     # the main agent has not seen what the local model did: tell it next time
     note = f"[already done without you for the phrase “{text[:80]}”]\n" if local else ""
     if errors:

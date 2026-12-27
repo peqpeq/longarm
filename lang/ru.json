@@ -442,6 +442,7 @@
  "online": "в сети",
  "opened the call with {}. Press “Call” in Discord: I cannot start ringing myself": "открыл вызов с {}. Нажмите «Позвонить» в Discord: сам я гудки пустить не могу",
  "pairing is not open on the computer: press “Add a phone”": "на компьютере не открыто подключение: нажмите «Добавить телефон»",
+ "part of the answer could not be read": "часть ответа не удалось разобрать",
  "performance": "производительность",
  "power saving": "энергосбережение",
  "powered off": "выключен",

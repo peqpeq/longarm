@@ -442,6 +442,7 @@
  "online": "võrgus",
  "opened the call with {}. Press “Call” in Discord: I cannot start ringing myself": "avasin kõne: {}. Vajuta Discordis „Helista“: ise ma helistada ei saa",
  "pairing is not open on the computer: press “Add a phone”": "arvutis pole ühendamine avatud: vajuta „Lisa telefon“",
+ "part of the answer could not be read": "osa vastusest ei olnud loetav",
  "performance": "jõudlus",
  "power saving": "energiasääst",
  "powered off": "välja lülitatud",
