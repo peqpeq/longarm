@@ -100,6 +100,8 @@ Computers and phones join one network with a one time code. On a computer press 
 
 What the direct commands do not understand goes to the assistant chosen in **Settings**: Claude Code, ChatGPT (Codex CLI, `codex login`), a local Ollama model, any command of your own, or nobody. Claude and ChatGPT start with no tools of their own; under the chosen one you can allow it to search the internet, read files, run commands that change nothing, or (a separate switch) run any command.
 
+**Free commands.** Much is done without any model and without tokens: playback, volume, windows and programs, sites and
+searches, scenes, questions such as the time or what is playing, timers and reminders. Ask “help” in the chat for examples.
 **Limit left.** The Statistics view and the phone's usage window show what remains of the Claude and ChatGPT subscriptions.
 **Cheap chat** (off at first) lets a local Ollama model do plain commands; everything else goes to the chosen assistant.
 

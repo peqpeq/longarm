@@ -1,7 +1,7 @@
 # Build from a clone of the repository:  cd packaging/arch && makepkg -si
 pkgname=longarm
 pkgver=19.0
-pkgrel=2
+pkgrel=3
 pkgdesc="Control your Linux PC from an Android phone"
 arch=(any)
 url="https://github.com/peqpeq/longarm"

@@ -55,6 +55,8 @@ def windows_with_icons():
 def window(wid, op):
     ops = {"focus": "workspace.activeWindow = w", "close": "w.closeWindow()", "minimize": "w.minimized = true",
            "maximize": "w.setMaximize(true, true)", "move": "workspace.activeWindow = w; workspace.slotWindowToNextScreen()"}
+    if wid == "active" and op in ops:      # whatever the user is looking at
+        return kwin(f"const w = workspace.activeWindow; if (w) {{ {ops[op]}; }}")
     if not re.fullmatch(r"\{[0-9a-f-]{36}\}", wid) or op not in ops:
         raise ValueError(t("there is no such window"))
     do = ops[op]

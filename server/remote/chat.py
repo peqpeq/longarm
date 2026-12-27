@@ -1,10 +1,10 @@
 """Free text commands: simple phrases run directly, the rest goes to the chosen agent."""
-import json, re, time, urllib.parse
+import json, re, time
 
-import discordctl
-from . import agents, cheap, chats, limits, net, power, scenes, usage
+from . import agents, cheap, chats, limits, net, quick, usage
+from .quick import ALIASES
 from .actions import act
-from .audio import level, sinks, volume
+from .audio import level, sinks
 from .config import me, require, settings
 from .i18n import t
 from .media import media
@@ -42,9 +42,6 @@ guess and do not say it is done: answer only {"need":["apps"]} or {"need":["wind
 One step per thing asked: "open the second video" is one play step with "n":2."""
 
 # the lists are long (and window titles are private), so they are sent only when the phrase is about them
-ALIASES = {"телеграм": "telegram", "дискорд": "discord", "браузер": "firefox", "фаерфокс": "firefox", "консоль": "konsole",
-           "терминал": "konsole", "файлы": "dolphin", "проводник": "dolphin", "настройки": "systemsettings",
-           "клод": "claude", "спотифай": "spotify", "стим": "steam"}
 PROGRAMS = "|".join([*ALIASES, *ALIASES.values()])
 ABOUT = {
     "windows": r"окн|окош|сверн|разверн|закро|перенес|перемест|переключись|фокус|выведи|монитор|window|close|minimi|maximi|"
@@ -71,108 +68,6 @@ def details(names):
     return "".join(line + "\n" for line in lines)
 
 
-def do(kind, arg=""):
-    return lambda m: act({"action": kind, "arg": m[arg] if isinstance(arg, int) else arg})
-
-def confirm(kind):
-    return lambda m: {"reply": t("Please confirm"), "confirm": [{"target": me(), "action": kind}]}
-
-def state(kind, on, is_on):
-    return lambda m: None if is_on() == on else act({"action": kind, "arg": "on" if on else "off"})
-
-def open_app(m):
-    name = m[1].strip()
-    name = ALIASES.get(name, name)
-    found = [k for k, v in apps().items() if name in k.lower() or name in v.lower()]
-    if not found: return False
-    act({"action": "launch", "arg": min(found, key=len)})
-
-def search_web(m):
-    act({"action": "open_url", "arg": "https://www.google.com/search?q=" + urllib.parse.quote(m[1])})
-
-def play_scene(name):
-    return lambda m: scenes.play(name)
-
-def voice(what, arg=None):
-    def run_it(m):
-        try:
-            return {"reply": getattr(discordctl, what)(*(() if arg is None else (m[arg] or "",)))}
-        except (ValueError, OSError) as e:
-            return {"reply": str(e)}
-    return run_it
-
-# phrases that run at once, without a model: (pattern, what to do)
-RULES = [
-    (r"(я )?(ухожу|ушел|ушла|отошел|отошла|уезжаю)", do("away")),
-    (r"(?:выйди|отключись|ливни|выйти) (?:из|с) (?:голосового|войса|канала|звонка|дискорда)(?: .*)?|положи трубку", voice("leave")),
-    (r"(?:зайди|подключись|присоединись|заходи|го) (?:в|к) (?:голосовой|войс|голосовому|войсу|дискорд)(?: канал[уе]?)?(?: (.+))?", voice("join", 1)),
-    (r"(?:позвони|набери) (.+?)(?: (?:в|по) (?:дискорд[уе]?|discord))?", voice("call", 1)),
-    (r"(пауза|стоп|продолжи|плей|pause|play)", do("pause")),
-    (r"(громче|погромче)", lambda m: volume("10%+")), (r"(тише|потише)", lambda m: volume("10%-")),
-    (r"(?:сделай )?громкость (?:на )?(\d{1,3}) ?%?", do("volume", 1)),
-    (r"(без звука|выключи звук|включи звук|мут)", do("mute")),
-    (r"(?:выключи|включи|замуть|отключи) микрофон", do("mic_mute")),
-    (r"(переключи|смени) (звук|выход|динамики|наушники)", do("output")),
-    (r"(следующ(ий|ая|ее)( трек| песн[яю]| видео)?|дальше|next)", do("next")),
-    (r"(предыдущ(ий|ая|ее)( трек| песн[яю]| видео)?|верни (трек|песню))", do("prev")),
-    (r"перемотай( вперед)?", do("fwd")), (r"перемотай назад", do("back")),
-    (r"(выключи|закрой) видео", do("stop_video")),
-    (r"(выключи|погаси|офни|офнуть|отключи) (мониторы|экраны)", do("monitors", "off")),
-    (r"включи (мониторы|экраны)", do("monitors", "on")),
-    (r"(заблокируй|залочь|лок)( комп| компьютер| экран)?", do("lock")),
-    (r"разблокируй( комп| компьютер| экран)?", confirm("unlock")),
-    (r"(усыпи( комп| компьютер)?|спать|в сон)", confirm("sleep")),
-    (r"(перезагрузи|ребутни)( комп| компьютер)?", confirm("reboot")),
-    (r"выключи (комп|компьютер)", confirm("poweroff")),
-    (r"включи ночной (свет|режим)", state("night_light", True, power.night_on)),
-    (r"выключи ночной (свет|режим)", state("night_light", False, power.night_on)),
-    (r"включи подсветку", do("rgb", "on")), (r"выключи подсветку", do("rgb", "off")),
-    (r"(?:сделай )?яркость (?:на )?(\d{1,3}) ?%?", do("brightness", 1)),
-    (r"(что на экране|покажи (мне )?экран|скрин|скриншот|сделай скриншот)", lambda m: {"reply": "Вот экран", "screen": me()}),
-    (r"(покажи рабочий стол|сверни все|сверни все окна)", do("show_desktop")),
-    (r"(?:включи )?(?:музыку|спотифай|spotify)(?: в (?:спотифай|spotify))?", do("spotify")),
-    (r"(?:включи|поставь) (.+?) (?:в|на) (?:спотифай|spotify)", do("spotify", 1)),
-    (r"(?:включи|поставь|найди) (.+?) на (?:ютубе|youtube|ютуб)", do("play", 1)),
-    (r"(?:загугли|поищи в гугле|найди в гугле) (.+)", search_web),
-    (r"(?:включи |запусти )?(?:режим|сценарий) (?:кино|фильма?)|кино(режим)?", play_scene("movie")),
-    (r"(?:включи |запусти )?(?:режим|сценарий) игр[ыа]|игровой режим", play_scene("game")),
-    (r"(?:включи |запусти )?(?:режим|сценарий) (?:сна|спать)", play_scene("night")),
-    (r"(?:movie|cinema|film) (?:mode|scene)|(?:kino|filmi)režiim", play_scene("movie")),
-    (r"game (?:mode|scene)|mängurežiim", play_scene("game")),
-    (r"(?:sleep|night) (?:mode|scene)|öörežiim", play_scene("night")),
-    (r"(?:открой|запусти) (.+)", open_app),
-]
-
-# the same things said in English and Estonian
-RULES += [
-    (r"(i('m| am) (leaving|away)|ma lahkun|lähen ära)", do("away")),
-    (r"(pause|play|stop|resume|paus|mängi|peata|jätka)", do("pause")),
-    (r"(louder|volume up|valjemaks|valjemini)", lambda m: volume("10%+")),
-    (r"(quieter|volume down|vaiksemaks|vaiksemalt)", lambda m: volume("10%-")),
-    (r"(?:set )?(?:volume|helitugevus) (?:to )?(\d{1,3}) ?%?", do("volume", 1)),
-    (r"(mute|unmute|vaigista|hääletu)", do("mute")),
-    (r"(switch|change) (audio|sound)( output)?|vaheta (heli|heliväljundit)", do("output")),
-    (r"(next( track| song| video)?|järgmine( lugu)?)", do("next")),
-    (r"(previous( track| song| video)?|eelmine( lugu)?)", do("prev")),
-    (r"(turn off|switch off) (the )?(monitors|screens)|monitors off|lülita (monitorid|ekraanid) välja", do("monitors", "off")),
-    (r"(turn on|switch on) (the )?(monitors|screens)|monitors on|lülita (monitorid|ekraanid) sisse", do("monitors", "on")),
-    (r"lock( the)?( computer| screen| pc)?|lukusta( arvuti| ekraan)?", do("lock")),
-    (r"unlock( the)?( computer| screen| pc)?|ava (arvuti|ekraan)", confirm("unlock")),
-    (r"(sleep|go to sleep|unerežiim|pane magama)", confirm("sleep")),
-    (r"(reboot|restart)( the)?( computer| pc)?|taaskäivita( arvuti)?", confirm("reboot")),
-    (r"(shut down|power off)( the)?( computer| pc)?|lülita arvuti välja", confirm("poweroff")),
-    (r"turn on (the )?night light|lülita öövalgus sisse", state("night_light", True, power.night_on)),
-    (r"turn off (the )?night light|lülita öövalgus välja", state("night_light", False, power.night_on)),
-    (r"turn on (the )?backlight|lülita taustvalgus sisse", do("rgb", "on")),
-    (r"turn off (the )?backlight|lülita taustvalgus välja", do("rgb", "off")),
-    (r"(what is on the screen|what's on the screen|show( me)?( the)? screen|screenshot|mis (on )?ekraanil|näita ekraani)\??",
-     lambda m: {"reply": t("Here is the screen"), "screen": me()}),
-    (r"(show (the )?desktop|minimize (all|everything)|minimeeri kõik|näita töölauda)", do("show_desktop")),
-    (r"(play (some )?music|mängi muusikat|pane muusika)", do("spotify")),
-    (r"(?:open|launch|start|ava|käivita) (.+)", open_app),
-]
-
-
 def other_names():
     """Word stems that mean "another computer": such phrases are left to the agent."""
     return ["ноут", "laptop", "sülear"] + [c["name"].lower()[:4] for c in net.computers() if len(c.get("name", "")) > 2]
@@ -185,16 +80,6 @@ def system_prompt():
     return PROMPT % (names, values["id"])
 
 
-def quick(text):
-    phrase = text.lower().strip(" .!?").replace("ё", "е")
-    if any(word in phrase for word in other_names()): return None
-    for pattern, do in RULES:
-        m = re.fullmatch(pattern, phrase)
-        if m:
-            done = do(m)
-            if done is False: return None
-            return done if isinstance(done, dict) else {"reply": t("Done") + (f": {done}" if isinstance(done, str) and done else "")}
-
 def forward(target, step):
     """Run one step on another computer."""
     other = net.computer(target)
@@ -205,7 +90,7 @@ def forward(target, step):
 
 def ask(text, chosen, ident=""):
     chat = chats.get(ident) or chats.new()
-    done = quick(text) if chosen == me() else None
+    done = quick.run_phrase(text, other_names()) if chosen == me() else None
     if done:
         usage.record_quick()
         chats.add(chat["id"], text, done["reply"], note=chat["note"] + f"[already done without you for the phrase “{text[:80]}”]\n")
