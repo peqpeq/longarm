@@ -1,6 +1,6 @@
 """The look of the phone app on the desktop: colours and the building blocks of the pages."""
-from PyQt6.QtCore import QByteArray, QEvent, QObject, QPointF, QRectF, QSize, Qt
-from PyQt6.QtGui import QBrush, QColor, QFont, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
+from PyQt6.QtCore import QByteArray, QEvent, QObject, QRectF, QSize, Qt
+from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtWidgets import (QAbstractButton, QButtonGroup, QHBoxLayout, QLabel, QLineEdit, QPushButton,
                              QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
@@ -24,16 +24,20 @@ ICONS = {
 }
 
 STYLE = f"""
-QWidget {{ background: {BG}; color: {TEXT}; font-size: 14px; }}
-QLabel {{ background: transparent; }}
+QWidget {{ color: {TEXT}; font-size: 14px; font-family: "Space Grotesk", "Onest"; }}
+QWidget#root, QDialog {{ background: {BG}; }}
+QScrollArea, QWidget#body {{ background: transparent; }}
+QToolTip {{ background: {SIDE}; border: 1px solid {OUTLINE}; }}
 QLabel#muted {{ color: {MUTED}; }}
 QLabel#title {{ font-size: 28px; font-weight: 700; }}
 QLabel#section {{ color: {ACCENT}; font-size: 13px; font-weight: 700; margin: 14px 0 6px 0; }}
 QLabel#big {{ font-size: 36px; font-weight: 700; }}
 QLabel#accent {{ font-size: 36px; font-weight: 700; color: {ACCENT}; }}
 QLabel#code {{ font-size: 44px; font-weight: 700; letter-spacing: 6px; }}
-QWidget#side, QWidget#side QLabel {{ background: {SIDE}; }}
+QWidget#side {{ background: {SIDE}; }}
+QWidget#drawer {{ background: {SIDE}; border-left: 2px solid {OUTLINE}; }}
 QPushButton {{ border: 2px solid {OUTLINE}; border-radius: 16px; padding: 8px 16px; min-height: 18px; font-weight: 600; }}
+QPushButton, QToolButton {{ outline: none; background: transparent; }}
 QPushButton:hover {{ border-color: {ACCENT}; }}
 QPushButton:checked, QPushButton#primary {{ background: {ACCENT}; border-color: {ACCENT}; }}
 QPushButton#tab {{ background: transparent; border: none; border-radius: 14px; padding: 11px 16px; color: {MUTED};
@@ -48,7 +52,7 @@ QToolButton#primary {{ background: {ACCENT}; border-color: {ACCENT}; }}
 QLineEdit, QComboBox {{ border: 2px solid {OUTLINE}; border-radius: 16px; padding: 7px 14px; min-height: 20px; }}
 QLineEdit:focus, QComboBox:hover {{ border-color: {ACCENT}; }}
 QComboBox::drop-down {{ border: none; width: 28px; }}
-QComboBox QAbstractItemView {{ border: 1px solid {OUTLINE}; selection-background-color: {ACCENT}; outline: none; }}
+QComboBox QAbstractItemView {{ background: {BG}; border: 1px solid {OUTLINE}; selection-background-color: {ACCENT}; outline: none; }}
 QScrollArea {{ border: none; }}
 QScrollBar:vertical {{ width: 8px; background: transparent; }}
 QScrollBar::handle:vertical {{ background: rgba(237,234,245,50); border-radius: 4px; min-height: 30px; }}
@@ -206,82 +210,10 @@ class Switch(QAbstractButton):
         painter.drawEllipse(QRectF(track.x() + (21 if on else 3), track.y() + 3, 16, 16))
 
 
-def short(number):
-    """19 640 -> "19,6к": short enough to stand above a point."""
-    if number < 1000:
-        return str(number)
-    return f"{number / 1000:.1f}".rstrip("0").rstrip(".").replace(".", ",") + "к"
-
-
-class Chart(QWidget):
-    """Tokens per day drawn like a temperature forecast: a smooth line, points and their values."""
-
-    TOP, BOTTOM = 26, 24      # room for the values above and the dates below
-
-    def __init__(self):
-        super().__init__()
-        self.days = []
-        self.setMinimumHeight(190)
-        self.setMouseTracking(True)
-
-    def show_days(self, days):
-        if days != self.days:
-            self.days = days
-            self.update()
-
-    def mouseMoveEvent(self, event):
-        if self.days:
-            day = self.days[min(int(event.position().x() * len(self.days) / max(self.width(), 1)), len(self.days) - 1)]
-            self.setToolTip(f"{day['date'][8:]}.{day['date'][5:7]}: {spaced(day['tokens'])} токенов")
-
-    def points(self):
-        step = self.width() / len(self.days)
-        floor = self.height() - self.BOTTOM
-        top = max(day["tokens"] for day in self.days) or 1
-        return [QPointF(step * (n + 0.5), floor - 6 - (floor - 6 - self.TOP) * day["tokens"] / top)
-                for n, day in enumerate(self.days)]
-
-    def paintEvent(self, _):
-        if not self.days:
-            return
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        points, floor = self.points(), self.height() - self.BOTTOM
-        line = QPainterPath(points[0])
-        for start, end in zip(points, points[1:]):
-            # both handles are level with their point: the curve never dips below a day's value
-            middle = (start.x() + end.x()) / 2
-            line.cubicTo(QPointF(middle, start.y()), QPointF(middle, end.y()), end)
-
-        area = QPainterPath(line)
-        area.lineTo(points[-1].x(), floor)
-        area.lineTo(points[0].x(), floor)
-        area.closeSubpath()
-        fade = QLinearGradient(0, self.TOP, 0, floor)
-        fade.setColorAt(0, QColor(124, 77, 255, 110))
-        fade.setColorAt(1, QColor(124, 77, 255, 0))
-        painter.fillPath(area, QBrush(fade))
-        painter.strokePath(line, QPen(QColor(ACCENT), 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-
-        small = QFont(self.font())
-        small.setPixelSize(11)
-        painter.setFont(small)
-        for n, (point, day) in enumerate(zip(points, self.days)):
-            today = n == len(self.days) - 1
-            painter.setPen(QPen(QColor(ACCENT), 2))
-            painter.setBrush(QColor(TEXT if today else BG))
-            painter.drawEllipse(point, 5 if today else 3.5, 5 if today else 3.5)
-            if day["tokens"]:
-                painter.setPen(QColor(TEXT))
-                painter.drawText(QRectF(point.x() - 30, point.y() - 22, 60, 14), Qt.AlignmentFlag.AlignCenter,
-                                 short(day["tokens"]))
-            painter.setPen(QColor(TEXT if today else MUTED))
-            painter.drawText(QRectF(point.x() - 30, floor + 6, 60, 16), Qt.AlignmentFlag.AlignCenter, day["date"][8:])
-
-
 def page(title, *rows):
     """A scrollable view: a title, then rows; a row is one section or a list of columns of sections."""
     body = QWidget()
+    body.setObjectName("body")
     column = QVBoxLayout(body)
     column.setContentsMargins(32, 22, 32, 24)
     column.addWidget(label(title, "title"))
@@ -302,4 +234,6 @@ def page(title, *rows):
     area = QScrollArea()
     area.setWidgetResizable(True)
     area.setWidget(body)
+    area.viewport().setAutoFillBackground(False)
+    body.setAutoFillBackground(False)
     return area

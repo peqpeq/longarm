@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """longarm desktop app: two views, statistics with quick buttons and the settings."""
-import re, sys
+import os, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import (QApplication, QButtonGroup, QHBoxLayout, QPushButto
 
 import preferences, system
 from overview import Chats, Models, Quick, Spending
+from phone import AddPhone
 from remote import config
 from widgets import STYLE, Weights, icon, label, page
 
@@ -72,6 +73,8 @@ class Window(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("longarm")
+        self.setObjectName("root")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         quick, spending, models, chats = Quick(), Spending(), Models(), Chats()
         left, right = preferences.columns()
         self.side = Sidebar(self.open)
@@ -84,6 +87,7 @@ class Window(QWidget):
         outer.setSpacing(0)
         outer.addWidget(self.side)
         outer.addWidget(self.stack, 1)
+        self.add_phone = AddPhone(self)
         self.open(0)
         self.setMinimumSize(900, 600)
         self.resize(1040, 720)
@@ -91,6 +95,10 @@ class Window(QWidget):
         timer = QTimer(self)
         timer.timeout.connect(self.refresh)
         timer.start(3000)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.add_phone.place()
 
     def open(self, n):
         self.stack.setCurrentIndex(n)
@@ -122,6 +130,10 @@ def main():
     window.show()
     if shot:
         def capture():
+            if os.environ.get("LONGARM_SHOT_DRAWER"):
+                window.add_phone.open()
+                QTimer.singleShot(600, lambda: (window.grab().save(sys.argv[2]), app.quit()))
+                return
             for n, path in enumerate(sys.argv[2:4]):
                 window.open(n)
                 window.resize(1040, max(window.stack.currentWidget().widget().sizeHint().height() + 4, 720))

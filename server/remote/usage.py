@@ -57,16 +57,14 @@ def _total(picked):
 
 
 def summary():
-    """Totals for today, this month and all time, the last two weeks by day, and tokens by model."""
+    """Totals for today, this month and all time, and tokens by model."""
     days = load()
     today = datetime.date.today()
     models = {}
     for day in days.values():
         for name, tokens in day.get("models", {}).items():
             models[name] = models.get(name, 0) + tokens
-    recent = [(today - datetime.timedelta(days=n)).isoformat() for n in range(13, -1, -1)]
     return {"today": _total([v for d, v in days.items() if d == today.isoformat()]),
             "month": _total([v for d, v in days.items() if d.startswith(today.isoformat()[:7])]),
             "total": _total(list(days.values())),
-            "days": [{"date": d, "tokens": days.get(d, {}).get("tokens", 0)} for d in recent],
             "models": models}

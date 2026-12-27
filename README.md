@@ -25,7 +25,7 @@ The interface of the apps is currently in Russian.
 
 <img src="docs/desktop.png" alt="statistics view" width="360"> <img src="docs/settings.png" alt="settings view" width="360">
 
-**Statistics** has the quick buttons (add a phone, shut it out, service) and what the agent has spent.
+**Statistics** has the quick buttons (add a phone, shut it out, service) and what the agent has spent, with a calendar of tokens per day.
 **Settings** has the chat agent and model, what the phone may do, and the list of computers.
 
 | Agent | What it uses | Tokens counted |

@@ -3,15 +3,18 @@ from PyQt6.QtCore import QEvent
 from PyQt6.QtWidgets import QApplication, QHBoxLayout, QVBoxLayout
 
 import system
-from phone import AddPhone
+from calendar_view import Calendar
 from remote import chats, usage
-from widgets import Chart, Section, button, clear, icon, label, spaced, tile
+from widgets import Section, button, clear, icon, label, spaced, tile
+
+MONTH_OF = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября",
+            "ноября", "декабря"]
 
 
 class Quick(Section):
     def __init__(self):
         super().__init__("Быстрые действия")
-        self.phone = tile(lambda: AddPhone(self.window()).exec())
+        self.phone = tile(lambda: self.window().add_phone.open())
         self.block = tile(self.toggle_block)
         self.power = tile(self.toggle_service)
         self.restart = tile(lambda: self.act("restart"))
@@ -58,17 +61,44 @@ class Spending(Section):
             numbers.addLayout(cell, 1)
             self.values.append(value)
         self.column.addLayout(numbers)
-        self.details = self.add(label("", "muted"))
-        self.chart = self.add(Chart())
+        head = QHBoxLayout()
+        self.info = label("", "muted")
+        self.period = label("", "muted")
+        self.period.setWordWrap(False)
+        head.addWidget(self.info, 1)
+        head.addWidget(self.period)
+        self.calendar = Calendar()
+        head.addWidget(button("‹", lambda: self.calendar.scroll(8), "close"))
+        head.addWidget(button("›", lambda: self.calendar.scroll(-8), "close"))
+        self.column.addLayout(head)
+        self.add(self.calendar)
+        self.days, self.day = {}, None
+        self.calendar.pointed.connect(self.point)
+        self.calendar.moved.connect(lambda: self.period.setText(self.calendar.period()))
+
+    def point(self, day):
+        self.day = day
+        self.describe()
+
+    def describe(self):
+        """The day under the mouse, or everything when the mouse is elsewhere."""
+        if self.day:
+            found = self.days.get(self.day.isoformat(), {})
+            title = f"{self.day.day} {MONTH_OF[self.day.month - 1]} {self.day.year}"
+        else:
+            found = {key: sum(d.get(key, 0) for d in self.days.values()) for key in ("tokens", "requests", "quick", "cost")}
+            title = "Всего"
+        self.info.setText(f"{title}: {spaced(found.get('tokens', 0))} токенов · запросов {found.get('requests', 0)}"
+                          f" · бесплатных команд {found.get('quick', 0)} · ≈${found.get('cost', 0):.2f}")
 
     def refresh(self):
         data = usage.summary()
         for value, key in zip(self.values, ("today", "month", "total")):
             value.setText(spaced(data[key]["tokens"]))
-        today = data["today"]
-        self.details.setText(f"Сегодня запросов помощнику: {today['requests']}, бесплатных команд: {today['quick']}. "
-                             f"За месяц ≈${data['month']['cost']:.2f}.")
-        self.chart.show_days(data["days"])
+        self.days = usage.load()
+        self.calendar.show_days(self.days)
+        self.period.setText(self.calendar.period())
+        self.describe()
 
 
 class Models(Section):
