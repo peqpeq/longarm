@@ -100,6 +100,15 @@ Computers and phones join one network with a one time code. On a computer press 
 
 What the direct commands do not understand goes to the assistant chosen in **Settings**: Claude Code, ChatGPT (Codex CLI, `codex login`), a local Ollama model, any command of your own, or nobody. Claude and ChatGPT start with no tools of their own; under the chosen one you can allow it to search the internet, read files, run commands that change nothing, or (a separate switch) run any command.
 
+**Limit left.** The Statistics view and the phone's usage window show what remains of the Claude and ChatGPT subscriptions.
+**Cheap chat** (off at first) lets a local Ollama model do plain commands; everything else goes to the chosen assistant.
+
+## More from the phone
+
+- **Share → longarm** with a link opens it on the computer's screen; videos play full screen.
+- **Scenes** (Cinema, Game, Sleeping) switch monitors, night light, sound, volume, an app and the lock at once. Adjust them in Settings.
+- **Send to phone** (the app's quick actions, or the file manager's menu) offers files in the phone's Share tab.
+
 ## Security
 
 - The service listens on the Tailscale address only, and every request carries a secret token.

@@ -280,12 +280,26 @@ final class ChatPage extends Page {
             + String.format(java.util.Locale.US, ", ≈$%.2f", p.optDouble("cost"));
     }
 
+    /** What is left of the subscription, when the assistant has such a limit. */
+    private String left() {
+        StringBuilder text = new StringBuilder();
+        try {
+            org.json.JSONArray rows = brain("/limits", null, 30000).getJSONArray("limits");
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject row = rows.getJSONObject(i);
+                text.append("\n\n").append(L.t("{}: {}% left, renews {}",
+                    L.t(row.getString("window").equals("week") ? "week" : "5 hours"), row.getInt("left"), row.getString("resets")));
+            }
+        } catch (Exception ignored) { }      // an older service on the computer
+        return text.toString();
+    }
+
     private void usageDetails() {
         new Thread(() -> {
             try {
                 JSONObject u = brain("/usage", null, 8000);
                 String text = period(L.t("Today"), u.getJSONObject("today")) + "\n\n" + period(L.t("This month"), u.getJSONObject("month"))
-                    + "\n\n" + period(L.t("Total"), u.getJSONObject("total"));
+                    + "\n\n" + period(L.t("Total"), u.getJSONObject("total")) + left();
                 app.runOnUiThread(() -> ui.ask(text, new String[]{L.t("Close")}, Ui.ACCENT, (Runnable) null));
             } catch (Exception e) { app.runOnUiThread(() -> app.say(Api.explain(e))); }
         }).start();

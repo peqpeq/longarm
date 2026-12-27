@@ -1,8 +1,8 @@
 """HTTP interface. Listens on the Tailscale address only; every request carries the secret of a network member."""
-import base64, json, os, sys, threading, time, urllib.parse
+import base64, json, os, shutil, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import chat, chats, devices, i18n, net, notify, pairing, screen, security, stream, usage
+from . import chat, chats, devices, i18n, limits, net, notify, outbox, pairing, scenes, screen, security, stream, usage
 from .actions import BUTTONS, act
 from .config import BLOCK, PORT, me, require, settings
 from .i18n import t
@@ -47,6 +47,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def send_file(self, path):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(os.path.getsize(path)))
+        self.end_headers()
+        with open(path, "rb") as f:
+            shutil.copyfileobj(f, self.wfile, 1 << 20)
+
     def do_GET(self):
         self.handle_safely(self.get)
 
@@ -86,7 +94,7 @@ class Handler(BaseHTTPRequestHandler):
     def check_allowed(self, path):
         """Features the owner switched off on this computer."""
         feature = {"/screen": "screen", "/video": "screen", "/view": "screen", "/control": "input",
-                   "/clip": "clipboard", "/upload": "files", "/notify": "notifications"}.get(path)
+                   "/clip": "clipboard", "/upload": "files", "/outbox": "files", "/outbox-file": "files", "/notify": "notifications"}.get(path)
         if feature:
             require(feature)
 
@@ -102,6 +110,13 @@ class Handler(BaseHTTPRequestHandler):
             stream.serve(self, int(query.get("m", "0")), int(query.get("q", "-1")), query["g"])
         elif path == "/network":
             self.reply(200, {"version": net.version(), "computers": pairing.computers()})
+        elif path == "/limits":
+            agent = settings()["agent"]
+            self.reply(200, {"agent": agent, "limits": limits.read(agent)})
+        elif path == "/outbox":
+            self.reply(200, {"files": outbox.listing()})
+        elif path == "/outbox-file":
+            self.send_file(outbox.path(query.get("id", "")))
         elif path == "/usage":
             self.reply(200, usage.summary())
         elif path == "/chats":
@@ -178,6 +193,8 @@ class Handler(BaseHTTPRequestHandler):
                 screen.clip_set(str(body.get("text", "")))
         elif path == "/act":
             act(body)
+        elif path == "/scene":
+            scenes.play(str(body.get("name", "")))
         elif path == "/window":
             window(str(body.get("id", "")), str(body.get("op", "")))
         elif path in BUTTONS:

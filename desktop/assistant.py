@@ -2,7 +2,7 @@
 from PyQt6.QtWidgets import QComboBox
 
 from remote import config
-from widgets import Section, store
+from widgets import Section, Switch, store
 from agent_setup import AgentSetup, running
 from agent_access import AgentAccess
 from model_cards import ModelCards
@@ -35,6 +35,11 @@ class Assistant(Section):
         self.command_caption = self.column.itemAt(self.column.indexOf(self.command) - 1).widget()
         self.setup = self.add(AgentSetup())
         self.access = self.add(AgentAccess())
+        self.cheap = self.add(Switch(t("Cheap chat: the local model first"), values["cheap"], self.set_cheap))
+        self.cheap_note = self.label(t("Plain commands are done by the model on this computer for free; questions and "
+                                       "anything unclear go to the assistant chosen above."), "muted")
+        self.local_cards = self.add(ModelCards())
+        self.local_setup = self.add(AgentSetup())
         self.models = []
         self.show_agent(values["agent"])
 
@@ -42,11 +47,30 @@ class Assistant(Section):
         store("agent", agent)
         self.show_agent(agent)
 
+    def set_cheap(self, on):
+        store("cheap", on)
+        self.show_cheap(config.settings()["agent"])
+
+    def show_cheap(self, agent):
+        """The switch for the agents that cost something, and what the local model still needs."""
+        offered = agent in ("claude", "codex", "command")
+        on = offered and self.cheap.isChecked()
+        self.cheap.setVisible(offered)
+        self.cheap_note.setVisible(offered)
+        self.local_cards.setVisible(False)
+        self.local_setup.setVisible(on)
+        if on:
+            found = ollama_models()
+            self.local_cards.show_models("ollama")
+            self.local_cards.setVisible(bool(found))
+            self.local_setup.show_steps("ollama", found)
+
     def refresh(self):
         """Notice what was installed in a terminal meanwhile."""
         if not self.isVisible():
             return
         agent = config.settings()["agent"]
+        self.show_cheap(agent)
         self.cards.show_models(agent)
         if agent == "ollama" and ollama_models() != self.models:
             self.show_agent(agent)
@@ -60,6 +84,7 @@ class Assistant(Section):
         self.setup.show_steps(agent, models)
         self.access.show_access(agent)
         self.cards.show_models(agent)
+        self.show_cheap(agent)
         for widget in (self.url, self.url_caption):
             widget.setVisible(agent == "ollama")
         for widget in (self.command, self.command_caption):

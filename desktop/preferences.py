@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QComboBox, QFileDialog, QMessageBox
 import system
 from assistant import Assistant
 from computers import Computers
+from scenes_view import Scenes
 from remote import config, i18n
 from widgets import Section, Switch, store
 from remote.i18n import t
@@ -14,7 +15,7 @@ FEATURES = {
     "screen": "Show the screen",
     "input": "Control the mouse and keyboard",
     "clipboard": "Shared clipboard",
-    "files": "Receive files",
+    "files": "Exchange files",
     "power": "Sleep, reboot, shut down",
     "chat": "Chat with the assistant",
     "notifications": "Phone notifications and calls",
@@ -77,7 +78,7 @@ class Language(Section):
 
 def columns():
     """The two columns of the settings view."""
-    right = [Computers(), Language()]
+    right = [Computers(), Scenes(), Language()]
     if system.firewall_present():
         right.insert(1, Access())
     return [Assistant(), Permissions()], right

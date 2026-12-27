@@ -21,6 +21,7 @@ final class RemotePage extends Page {
         super(app);
         LinearLayout l = ui.column();
         buildPlayer(ui.section(l, L.t("Now playing")));
+        buildScenes(ui.section(l, L.t("Scenes")));
         buildSound(ui.section(l, L.t("Sound")));
         buildComputer(ui.section(l, L.t("Computer")));
         root = ui.scroll(l);
@@ -67,6 +68,16 @@ final class RemotePage extends Page {
         music = new Level(app, ui.image(R.drawable.ic_spk), Ui.ACCENT, "music_volume");
         music.row.setVisibility(View.GONE);
         player.addView(music.row, ui.lp(-1, -2, 0, 0, 8, 0, 0));
+    }
+
+    private void buildScenes(LinearLayout scenes) {
+        LinearLayout row = ui.line();
+        String[] names = {"movie", "game", "night"}, captions = {"Cinema", "Game", "Sleeping"};
+        for (int i = 0; i < names.length; i++) {
+            final String name = names[i];
+            row.addView(ui.button(L.t(captions[i]), Ui.TILE, () -> app.scene(name)), ui.lp(0, -2, 1, i == 0 ? 0 : 8, 0, 0, 0));
+        }
+        scenes.addView(row);
     }
 
     private void buildSound(LinearLayout sound) {

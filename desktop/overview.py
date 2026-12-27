@@ -1,10 +1,10 @@
 """First view: quick buttons and the statistics of the assistant."""
 from PyQt6.QtCore import QEvent
-from PyQt6.QtWidgets import QApplication, QHBoxLayout, QVBoxLayout
+from PyQt6.QtWidgets import QApplication, QFileDialog, QHBoxLayout, QMessageBox, QVBoxLayout
 
 import system
 from calendar_view import Calendar
-from remote import chats, usage
+from remote import chats, outbox, usage
 from widgets import Section, button, clear, icon, label, spaced, tile
 from remote.i18n import t
 from remote.models import title
@@ -20,10 +20,18 @@ class Quick(Section):
         self.block = tile(self.toggle_block)
         self.power = tile(self.toggle_service)
         self.restart = tile(lambda: self.act("restart"))
-        self.row(self.phone, self.block, self.power, self.restart)
-        for made, name, text in ((self.phone, "add", t("Add a device")), (self.restart, "restart", t("Restart"))):
+        self.send = tile(self.send_files)
+        self.row(self.phone, self.send, self.block, self.power, self.restart)
+        for made, name, text in ((self.phone, "add", t("Add a device")), (self.restart, "restart", t("Restart")),
+                                 (self.send, "send", t("Send to phone"))):
             made.setIcon(icon(name))
             made.setText(text)
+
+    def send_files(self):
+        paths, _ = QFileDialog.getOpenFileNames(self, t("Files for the phone"))
+        if paths and outbox.add(paths):
+            QMessageBox.information(self, "longarm", t("Open the “Share” tab on the phone to take the files ({})",
+                                                       len(paths)))
 
     def act(self, verb):
         system.service(verb)

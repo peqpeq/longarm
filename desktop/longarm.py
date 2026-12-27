@@ -15,10 +15,11 @@ from PyQt6.QtWidgets import (QFrame, QApplication, QButtonGroup, QHBoxLayout, QP
 import preferences, system, tailscale
 from devices_view import Devices
 from overview import Chats, Models, Quick, Spending
+from limits_view import Limits
 from phone import AddPhone
 from join import Join
 from remote_view import RemoteView
-from remote import net
+from remote import net, outbox
 from remote import i18n
 from remote.i18n import t
 from tailscale import TailscaleHelp
@@ -40,7 +41,7 @@ class Sidebar(QWidget):
         column.setContentsMargins(18, 26, 18, 20)
         mark = QSvgWidget()
         # the drawing without its dark rectangle, so that it sits on the sidebar
-        mark.load(QByteArray(re.sub("<rect x=\"66\"[^>]*/>", "", (ROOT / "art/logo.svg").read_text()).encode()))
+        mark.load(QByteArray(re.sub("<rect id=\"background\"[^>]*/>", "", (ROOT / "art/logo.svg").read_text()).encode()))
         mark.setStyleSheet("background: transparent;")
         mark.setFixedSize(150, 103)
         column.addWidget(mark, alignment=Qt.AlignmentFlag.AlignHCenter)
@@ -108,12 +109,12 @@ class Window(QWidget):
         self.setWindowTitle("longarm")
         self.setObjectName("root")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        quick, spending, models, chats = Quick(), Spending(), Models(), Chats()
+        quick, spending, models, chats, limits = Quick(), Spending(), Models(), Chats(), Limits()
         left, right = preferences.columns()
         self.side = Sidebar(self.open, self.use)
-        self.live = [self.side, quick, spending, models, chats, left[0]]
+        self.live = [self.side, quick, limits, spending, models, chats, left[0]]
         self.stack = QStackedWidget()
-        self.stack.addWidget(page(t("Statistics"), quick, spending, ([models], [chats])))
+        self.stack.addWidget(page(t("Statistics"), quick, limits, spending, ([models], [chats])))
         self.stack.addWidget(page(t("Settings"), (left, right)))
         self.remote = RemoteView()
         self.stack.addWidget(page_of(self.remote))
@@ -160,7 +161,17 @@ class Window(QWidget):
             self.seen = self.side.network
 
 
+def send_to_phone(paths):
+    """longarm --send FILE...: offer files to the phone, used by the file manager's menu."""
+    i18n.set_default(config.settings()["language"])
+    added = outbox.add(paths)
+    system.run("notify-send", "--", "longarm",
+               t("Open the “Share” tab on the phone to take the files ({})", added) if added else t("Only files can be sent"))
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--send":
+        return send_to_phone(sys.argv[2:])
     app = QApplication(sys.argv)
     app.setApplicationName("longarm")
     app.setDesktopFileName("longarm")

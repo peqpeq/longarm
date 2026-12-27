@@ -1,7 +1,7 @@
 # Build from a clone of the repository:  cd packaging/arch && makepkg -si
 pkgname=longarm
-pkgver=18.0
-pkgrel=10
+pkgver=19.0
+pkgrel=1
 pkgdesc="Control your Linux PC from an Android phone"
 arch=(any)
 url="https://github.com/peqpeq/longarm"
@@ -42,6 +42,21 @@ Exec=longarm
 Icon=longarm
 Categories=Utility;RemoteAccess;Network;
 ENTRY
+    # "Send to phone" in the file manager's menu
+    install -Dm755 /dev/stdin "$pkgdir/usr/share/kio/servicemenus/longarm-send.desktop" <<'MENU'
+[Desktop Entry]
+Type=Service
+X-KDE-ServiceTypes=KonqPopupMenu/Plugin
+MimeType=all/allfiles;
+Actions=send;
+
+[Desktop Action send]
+Name=Send to phone (longarm)
+Name[ru]=Отправить на телефон (longarm)
+Name[et]=Saada telefoni (longarm)
+Icon=longarm
+Exec=longarm --send %F
+MENU
     install -Dm644 "$root/art/icon.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/longarm.svg"
     install -Dm644 "$root/LICENSE" "$pkgdir/usr/share/licenses/longarm/LICENSE"
     install -m644 "$root/app/libs/LICENSE-zxing.txt" "$pkgdir/usr/share/licenses/longarm/"

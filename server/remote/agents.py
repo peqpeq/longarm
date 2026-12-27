@@ -116,7 +116,7 @@ def codex(session, system, message):
     return answer, tokens
 
 
-def ollama(session, system, message):
+def ollama(session, system, message, free=False, timeout=110):
     messages = [{"role": "system", "content": system}]
     for asked, answered in session.history[-6:]:
         messages += [{"role": "user", "content": asked}, {"role": "assistant", "content": answered}]
@@ -126,9 +126,12 @@ def ollama(session, system, message):
             "options": {"num_ctx": 8192}, "keep_alive": "2m"}
     request = urllib.request.Request(settings()["ollama_url"].rstrip("/") + "/api/chat", json.dumps(body).encode(),
                                      {"Content-Type": "application/json"})
-    out = json.load(urllib.request.urlopen(request, timeout=110))
+    out = json.load(urllib.request.urlopen(request, timeout=timeout))
     tokens = (out.get("prompt_eval_count") or 0) + (out.get("eval_count") or 0)
-    usage.record(tokens, model=body["model"])
+    if free:      # cheap chat: it costs nothing, the caller counts it if it uses the answer
+        tokens = 0
+    else:
+        usage.record(tokens, model=body["model"])
     return out["message"]["content"], tokens
 
 

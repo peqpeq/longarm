@@ -13,6 +13,7 @@ import android.widget.*;
 import java.io.*;
 import java.net.HttpURLConnection;
 import java.net.URLEncoder;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Clipboard in both directions and files to the computer. */
@@ -21,6 +22,7 @@ final class ExchangePage extends Page {
     private EditText toPc, fromPc;
     private ImageView fromImage;
     private byte[] pcImage;
+    private LinearLayout offered;
 
     ExchangePage(Main app) {
         super(app);
@@ -29,6 +31,8 @@ final class ExchangePage extends Page {
         buildFromComputer(ui.section(l, L.t("From the computer")));
         LinearLayout files = ui.section(l, L.t("Files"));
         files.addView(ui.button(L.t("Send a file or photo"), Ui.TILE, () -> pick("*/*", Main.PICK_FILES)));
+        offered = ui.column();
+        files.addView(offered, ui.lp(-1, -2, 0, 0, 12, 0, 0));
 
         AppWidgetManager widgets = AppWidgetManager.getInstance(app);
         ComponentName widget = new ComponentName(app, Remote.class);
@@ -39,7 +43,60 @@ final class ExchangePage extends Page {
 
     @Override View view() { return root; }
 
-    @Override void onHostChanged() { fromPc.setText(""); }
+    @Override void onHostChanged() { fromPc.setText(""); offered.removeAllViews(); }
+
+    @Override void onShow() { loadOffered(); }
+
+    /** Files the computer's owner has sent to the phone ("Send to phone" on the computer). */
+    private void loadOffered() {
+        final int h = app.host;
+        new Thread(() -> {
+            try {
+                JSONArray files = Api.json(app, h, "/outbox", null, 5000).getJSONArray("files");
+                app.runOnUiThread(() -> { if (h == app.host) showOffered(h, files); });
+            } catch (Exception ignored) { }      // switched off or unreachable: the status line says so
+        }).start();
+    }
+
+    private void showOffered(int h, JSONArray files) {
+        offered.removeAllViews();
+        TextView heading = ui.text(L.t(files.length() == 0 ? "Nothing sent from the computer yet" : "From the computer: tap to save"),
+            12, Ui.MUTED);
+        offered.addView(heading, ui.lp(-1, -2, 0, 0, 0, 0, 6));
+        for (int i = 0; i < files.length(); i++) {
+            JSONObject file = files.optJSONObject(i);
+            String size = android.text.format.Formatter.formatShortFileSize(app, file.optLong("size"));
+            offered.addView(ui.button(file.optString("name") + "  ·  " + size, Ui.TILE,
+                () -> download(h, file.optString("id"), file.optString("name"))), ui.lp(-1, -2, 0, 0, 0, 0, 6));
+        }
+    }
+
+    /** Into Download/longarm on the phone. */
+    private void download(int h, String id, String name) {
+        app.say(L.t("Downloading {}…", name));
+        new Thread(() -> {
+            Uri target = null;
+            try {
+                HttpURLConnection u = Api.open(app, h, "/outbox-file?id=" + id, 120000);
+                if (u.getResponseCode() != 200) Api.read(u);      // throws with the computer's reason
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                v.put(MediaStore.Downloads.RELATIVE_PATH, "Download/longarm");
+                v.put(MediaStore.Downloads.IS_PENDING, 1);
+                target = app.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                try (InputStream in = u.getInputStream(); OutputStream out = app.getContentResolver().openOutputStream(target)) {
+                    Api.copy(in, out);
+                }
+                ContentValues ready = new ContentValues();
+                ready.put(MediaStore.Downloads.IS_PENDING, 0);
+                app.getContentResolver().update(target, ready, null, null);
+                app.runOnUiThread(() -> app.say(L.t("{} is in Downloads/longarm", name)));
+            } catch (Exception e) {
+                if (target != null) app.getContentResolver().delete(target, null, null);      // half a file
+                app.runOnUiThread(() -> app.say(Api.explain(e)));
+            }
+        }).start();
+    }
 
     private ClipboardManager clipboard() { return (ClipboardManager) app.getSystemService(Main.CLIPBOARD_SERVICE); }
 

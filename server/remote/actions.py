@@ -87,6 +87,9 @@ PLAIN = {
 
 def act(request):
     kind, arg = request.get("action"), str(request.get("arg", ""))
+    if kind == "scene":
+        from . import scenes      # it uses actions itself
+        return scenes.play(arg)
     if kind == "play":
         return media.play(arg, request.get("n"))
     if kind in ("focus_window", "close_window", "minimize_window", "maximize_window", "move_window"):

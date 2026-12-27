@@ -13,6 +13,7 @@ SIDE = "#0F0D14"
 
 # line icons drawn like the logo: thick strokes with round ends, on a 24x24 grid
 ICONS = {
+    "send": '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
     "copy": '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
     "check": '<path d="M5 13l4 4L19 7"/>',
     "phone": '<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M11 17h2"/>',
@@ -51,6 +52,9 @@ QFrame#model_on {{ background: rgba(124,77,255,38); border: 1px solid {ACCENT}; 
 QLabel#model_name {{ font-size: 15px; font-weight: 600; }}
 QLabel#badge {{ background: rgba(92,214,138,40); color: #5CD68A; border-radius: 8px; padding: 2px 8px; font-size: 11px; }}
 QLabel#spent {{ color: #B39DFF; font-size: 12px; }}
+QProgressBar#left, QProgressBar#low {{ border: none; border-radius: 4px; background: rgba(237,234,245,25); }}
+QProgressBar#left::chunk {{ background: {ACCENT}; border-radius: 4px; }}
+QProgressBar#low::chunk {{ background: #FF5A67; border-radius: 4px; }}
 QLabel#online {{ color: #5CD68A; }}
 QFrame#plate_on {{ background: rgba(70,200,120,46); border: 1px solid #46C878; border-radius: 14px; }}
 QFrame#plate_off {{ background: rgba(255,90,103,46); border: 1px solid #FF5A67; border-radius: 14px; }}

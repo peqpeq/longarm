@@ -2,7 +2,7 @@
 import json, re, time, urllib.parse
 
 import discordctl
-from . import agents, chats, net, power, usage
+from . import agents, cheap, chats, net, power, scenes, usage
 from .actions import act
 from .audio import level, sinks, volume
 from .config import me, require, settings
@@ -28,6 +28,7 @@ in the chat), away (the user is leaving: lock and monitors off; use it rather th
 reboot, poweroff
 Apps and windows: launch (app id), focus_window, close_window, minimize_window, maximize_window, move_window (to the other monitor),
 each with a window id
+Scenes: scene (movie|game|night: the owner's presets for watching, playing, going to sleep)
 Other: notify (text), clipboard (text), discord_join (channel or server; empty = last), discord_leave, discord_call (name),
 discord_mute (mic|deaf)
 
@@ -88,6 +89,9 @@ def open_app(m):
 def search_web(m):
     act({"action": "open_url", "arg": "https://www.google.com/search?q=" + urllib.parse.quote(m[1])})
 
+def play_scene(name):
+    return lambda m: scenes.play(name)
+
 def voice(what, arg=None):
     def run_it(m):
         try:
@@ -129,6 +133,12 @@ RULES = [
     (r"(?:включи|поставь) (.+?) (?:в|на) (?:спотифай|spotify)", do("spotify", 1)),
     (r"(?:включи|поставь|найди) (.+?) на (?:ютубе|youtube|ютуб)", do("play", 1)),
     (r"(?:загугли|поищи в гугле|найди в гугле) (.+)", search_web),
+    (r"(?:включи |запусти )?(?:режим|сценарий) (?:кино|фильма?)|кино(режим)?", play_scene("movie")),
+    (r"(?:включи |запусти )?(?:режим|сценарий) игр[ыа]|игровой режим", play_scene("game")),
+    (r"(?:включи |запусти )?(?:режим|сценарий) (?:сна|спать)", play_scene("night")),
+    (r"(?:movie|cinema|film) (?:mode|scene)|(?:kino|filmi)režiim", play_scene("movie")),
+    (r"game (?:mode|scene)|mängurežiim", play_scene("game")),
+    (r"(?:sleep|night) (?:mode|scene)|öörežiim", play_scene("night")),
     (r"(?:открой|запусти) (.+)", open_app),
 ]
 
@@ -207,7 +217,13 @@ def ask(text, chosen, ident=""):
     message = (f"[{time.strftime('%A %d.%m %H:%M')}; chosen: {chosen}; screen {'locked' if locked() else 'unlocked'}; "
                f"{level()}; playing: {(now['title'] or 'nothing')[:60]}{'' if now['playing'] else ' (paused)'}]\n"
                f"{details(wanted(text))}{chat['note']}User: {text[:2000]}")
-    answer, tokens = agents.answer(session, system_prompt(), message)
+    answer = cheap.attempt(session, system_prompt(), message) if cheap.wanted() else None
+    local = answer is not None
+    if local:
+        tokens = 0
+        session.history = session.history[-8:] + [(text[:2000], answer)]
+    else:
+        answer, tokens = agents.answer(session, system_prompt(), message)
     need = re.fullmatch(r'\s*\{\s*"need"\s*:\s*\[(.*?)\]\s*\}\s*', answer, re.S)
     if need:
         answer, more = agents.answer(session, system_prompt(),
@@ -237,8 +253,10 @@ def ask(text, chosen, ident=""):
                 forward(target, step)
         except Exception as e:
             errors.append(f"{step.get('action')}: {e}")
-    reply, note = plan.get("reply", t("Done")), ""
+    reply = plan.get("reply", t("Done"))
+    # the main agent has not seen what the local model did: tell it next time
+    note = f"[already done without you for the phrase “{text[:80]}”]\n" if local else ""
     if errors:
-        note = "[earlier actions failed: " + "; ".join(errors)[:300] + "]\n"
+        note += "[earlier actions failed: " + "; ".join(errors)[:300] + "]\n"
         reply += "\n" + t("It did not work: {}", "; ".join(errors))
     return finish(reply, confirm, show, note)

@@ -220,10 +220,40 @@ public class Main extends Activity {
     private void share(Intent i) {
         Uri uri = i.getParcelableExtra(Intent.EXTRA_STREAM);
         String text = i.getStringExtra(Intent.EXTRA_TEXT);
-        if (hosts.length == 1) { sendShared(0, uri, text); return; }
+        java.util.regex.Matcher link = java.util.regex.Pattern.compile("https?://\\S+").matcher(text == null ? "" : text);
+        if (uri == null && link.find()) {       // a link goes straight to the big screen
+            String address = link.group();
+            where(L.t("Where to open?"), h -> openThere(h, address));
+        } else where(L.t("Where to send?"), h -> sendShared(h, uri, text));
+    }
+
+    private void where(String question, java.util.function.IntConsumer then) {
+        if (hosts.length == 1) { then.accept(0); return; }
         String[] names = new String[hosts.length];
         for (int h = 0; h < names.length; h++) names[h] = Config.name(this, h);
-        ui.choose(L.t("Where to send?"), names, h -> sendShared(h, uri, text));
+        ui.choose(question, names, then);
+    }
+
+    /** Videos play full screen, other links open in the browser. */
+    private void openThere(int h, String address) {
+        selectHost(h);
+        show(REMOTE);
+        boolean video = address.matches("https?://(www\\.|m\\.)?(youtube\\.com/(watch|shorts|live)|youtu\\.be/|twitch\\.tv/).*");
+        go(n -> {
+            JSONObject s = Api.json(this, n, "/act", new JSONObject().put("action", video ? "play" : "open_url")
+                .put("arg", address), 70000);
+            runOnUiThread(() -> {
+                say(s.optBoolean("locked") ? L.t("Sent, but the computer is locked") : L.t("Opened on «{}»", Config.name(this, n)));
+                apply(n, s);
+            });
+        });
+    }
+
+    void scene(String name) {
+        go(h -> {
+            JSONObject s = Api.json(this, h, "/scene", new JSONObject().put("name", name), 60000);
+            runOnUiThread(() -> apply(h, s));
+        });
     }
 
     private void sendShared(int h, Uri uri, String text) {

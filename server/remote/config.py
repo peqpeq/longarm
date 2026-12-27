@@ -24,6 +24,8 @@ AGENTS = ("claude", "codex", "ollama", "command", "none")
 TOOL_AGENTS = ("claude", "codex")      # agents that have tools of their own
 ACCESS = ("web", "read", "run", "danger")      # run: commands that change nothing; danger: any command
 DEFAULTS = {
+    "cheap": False,                  # try the local model first, the main agent only when it gives up
+    "scenes": {},                    # changes to the scenes of remote/scenes.py
     "grants": {},                    # per agent, what the owner allowed it: {"codex": {"web": True}}
     "id": socket.gethostname(),      # the phone signs requests for this id
     "name": socket.gethostname(),

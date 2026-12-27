@@ -21,6 +21,23 @@ Icon=longarm
 Categories=Utility;RemoteAccess;Network;
 ENTRY
 
+mkdir -p "$data/kio/servicemenus"
+cat > "$data/kio/servicemenus/longarm-send.desktop" <<MENU
+[Desktop Entry]
+Type=Service
+X-KDE-ServiceTypes=KonqPopupMenu/Plugin
+MimeType=all/allfiles;
+Actions=send;
+
+[Desktop Action send]
+Name=Send to phone (longarm)
+Name[ru]=Отправить на телефон (longarm)
+Name[et]=Saada telefoni (longarm)
+Icon=longarm
+Exec=python3 "$root/desktop/longarm.py" --send %F
+MENU
+chmod +x "$data/kio/servicemenus/longarm-send.desktop"
+
 systemctl --user daemon-reload
 systemctl --user enable --now phone-remote
 echo "longarm installed. Open it from the application menu."
