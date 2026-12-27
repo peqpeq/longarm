@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import QApplication, QFileDialog, QHBoxLayout, QMessageBox,
 
 import system
 from calendar_view import Calendar
-from remote import chats, outbox, ring, usage
+from remote import chats, outbox, usage
 from widgets import Section, button, clear, icon, label, spaced, tile
 from remote.i18n import t
 from remote.models import title
@@ -21,17 +21,13 @@ class Quick(Section):
         self.power = tile(self.toggle_service)
         self.restart = tile(lambda: self.act("restart"))
         self.send = tile(self.send_files)
-        self.ring = tile(self.find_phone)
-        self.row(self.phone, self.send, self.ring)
-        self.row(self.block, self.power, self.restart)
+        self.row(self.phone, self.send, self.block, self.power, self.restart)
         # the tiles are cards themselves
         self.setObjectName("flat")
         self.title.hide()
         self.column.setContentsMargins(0, 0, 0, 0)
-        self.column.setSpacing(8)
         for made, name, text in ((self.phone, "add", t("Add a device")), (self.restart, "restart", t("Restart")),
-                                 (self.send, "send", t("Send to phone")),
-                                 (self.ring, "bell", t("Find device"))):
+                                 (self.send, "send", t("Send to phone"))):
             made.setIcon(icon(name))
             made.setText(text)
 
@@ -40,12 +36,6 @@ class Quick(Section):
         if paths and outbox.add(paths):
             QMessageBox.information(self, "longarm", t("Open the “Share” tab on the phone to take the files ({})",
                                                        len(paths)))
-
-    def find_phone(self):
-        ring.call()
-        QMessageBox.information(self, "longarm", t("The phone should be ringing now.") if ring.listening() else
-                                t("The phone is not listening. On the phone open the settings of longarm and switch on "
-                                  "“Ring when the computer asks”; Tailscale has to be on."))
 
     def act(self, verb):
         system.service(verb)

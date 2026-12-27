@@ -5,7 +5,7 @@ from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtWidgets import QHBoxLayout, QMessageBox, QVBoxLayout, QWidget
 
 import system
-from remote import devices, net
+from remote import devices, net, ring
 from remote.i18n import t
 from widgets import button, clear, icon, label
 
@@ -53,8 +53,8 @@ class Row(QWidget):
         super().__init__()
         self.member, self.owner = member, owner
         line = QHBoxLayout(self)
-        line.setContentsMargins(4, 0, 0, 0)
-        line.setSpacing(10)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.setSpacing(6)
         image = label()
         image.setFixedWidth(20)
         image.setPixmap(icon("monitor" if member["kind"] == "computer" else "phone").pixmap(QSize(18, 18)))
@@ -66,13 +66,29 @@ class Row(QWidget):
         names.addWidget(title)
         names.addWidget(label(state, "online" if online else "muted"))
         line.addLayout(names, 1)
-        line.addWidget(button("✕", self.remove, "close"))
+        if member["kind"] == "phone":
+            find = button("", self.find, "close")
+            find.setIcon(icon("bell"))
+            find.setToolTip(t("Find device"))
+            find.setFixedWidth(24)
+            find.setStyleSheet("padding: 4px 0;")
+            line.addWidget(find)
+        drop = button("✕", self.remove, "close")
+        drop.setFixedWidth(20)
+        drop.setStyleSheet("padding: 4px 0;")
+        line.addWidget(drop)
         if member["kind"] == "computer":
             self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def mousePressEvent(self, _):
         if self.member["kind"] == "computer":
             self.owner.chosen(self.member)
+
+    def find(self):
+        ring.call(self.member["id"])
+        QMessageBox.information(self, "longarm", t("The phone should be ringing now.") if ring.listening(self.member["id"]) else
+                                t("The phone is not listening. On the phone open the settings of longarm and switch on "
+                                  "“Ring when the computer asks”; Tailscale has to be on."))
 
     def remove(self):
         question = t("Remove “{}” from the network?", self.member["name"])

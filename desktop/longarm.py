@@ -12,7 +12,7 @@ from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QFrame, QApplication, QButtonGroup, QHBoxLayout, QPushButton, QStackedWidget, QVBoxLayout,
                              QWidget)
 
-import preferences, system, tailscale
+import preferences, system, tailscale, tray
 from devices_view import Devices
 from overview import Chats, Models, Quick, Spending
 from limits_view import Limits
@@ -152,6 +152,8 @@ class Window(QWidget):
         self.side.choose(n)
 
     def refresh(self):
+        if not self.isVisible() and hasattr(self, "seen"):      # in the tray: nothing to repaint
+            return
         for section in self.live:
             section.refresh()
         # switched off while the app is open: ask to switch it back on, once
@@ -188,10 +190,14 @@ def main():
     i18n.set_default(os.environ.get("LONGARM_LANGUAGE") or config.settings()["language"])
     shot = sys.argv[1] == "--screenshot" if len(sys.argv) > 2 else False     # used for the README
     if not shot:
+        if tray.already_running():
+            return
         system.first_run()
         net.ensure_self()
     window = Window()
     window.show()
+    if not shot:
+        tray.install(app, window)
     if not shot and tailscale.state() != "ready":      # nothing works without it, so say it first
         QTimer.singleShot(400, window.tailscale.open)
     if shot:

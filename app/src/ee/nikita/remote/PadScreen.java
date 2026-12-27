@@ -2,6 +2,7 @@ package ee.nikita.remote;
 
 import android.app.Dialog;
 import android.graphics.drawable.ColorDrawable;
+import android.net.wifi.WifiManager;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.*;
@@ -13,6 +14,8 @@ final class PadScreen extends Dialog {
     private final Main app;
     private final Ui ui;
     private final PcInput input;
+    private PadLink link;
+    private WifiManager.WifiLock wifi;      // keeps the radio awake, or it hands packets over in bunches
     private EditText field;
     private boolean muted, dragging, moved;
     private float lastX, lastY, startX, startY, rolled;
@@ -23,7 +26,7 @@ final class PadScreen extends Dialog {
     static void open(Main app) {
         app.security.signed(app.host, "control", L.t("Control of the computer"), "/control", r -> {
             PadScreen pad = new PadScreen(app);
-            pad.input.open(r.optString("grant"));
+            pad.connect(r.optString("grant"));
             pad.show();
         });
     }
@@ -32,14 +35,28 @@ final class PadScreen extends Dialog {
         super(app, R.style.App);
         this.app = app;
         ui = app.ui;
-        input = new PcInput(app, this::dismiss, "/pad");
+        input = new PcInput(app, this::dismiss);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         setContentView(build());
         getWindow().setBackgroundDrawable(new ColorDrawable(Ui.BG));
         getWindow().setLayout(-1, -1);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        setOnDismissListener(d -> input.close());
+        setOnDismissListener(d -> leave());
+    }
+
+    private void connect(String grant) {
+        link = new PadLink(app, app.host, grant, this::dismiss);
+        input.open(grant);
+        input.use(link);
+        wifi = app.getApplicationContext().getSystemService(WifiManager.class)
+            .createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "longarm");
+        wifi.acquire();
+    }
+
+    private void leave() {
+        input.close();
+        if (wifi != null && wifi.isHeld()) wifi.release();
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -48,7 +65,7 @@ final class PadScreen extends Dialog {
 
     @Override protected void onStop() {
         super.onStop();
-        input.close();
+        leave();
     }
 
     private View build() {
@@ -136,13 +153,13 @@ final class PadScreen extends Dialog {
                     if (Math.abs(rolled) > ui.dp(1)) moved = true;
                     lastY = middle;
                     if (Math.abs(rolled) >= 3) {
-                        input.roll((int) rolled);
+                        link.send("scroll " + (int) rolled);
                         rolled -= (int) rolled;
                     }
                 } else if (moved) {
                     float dx = x - lastX, dy = y - lastY;
                     float gain = Math.max(0.8f, Math.min(3f, (float) Math.hypot(dx, dy) / ui.dp(8)));
-                    input.slide(dx * gain, dy * gain);
+                    link.slide(dx * gain, dy * gain);
                     lastX = x;
                     lastY = y;
                 }

@@ -9,38 +9,38 @@ import org.json.JSONObject;
 final class PcInput {
     private final Main app;
     private final Runnable onRevoked;
-    private final String path;      // the running stream takes the input, or the touchpad helper
-    private float slideX, slideY;
-    private boolean sliding;
-    private final AtomicInteger nextRoll = new AtomicInteger();
     private final ExecutorService queue = Executors.newSingleThreadExecutor();
     private final AtomicReference<String> nextMove = new AtomicReference<>();
     private final AtomicInteger nextScroll = new AtomicInteger();
     private volatile String grant = "";      // permission the computer gave after a signature
+    private PadLink link;            // set for the touchpad: its commands go over an open connection
     private String typed = "";               // what of the text field is already typed on the computer
 
-    PcInput(Main app, Runnable onRevoked) { this(app, onRevoked, "/video-ctl"); }
-
-    PcInput(Main app, Runnable onRevoked, String path) {
-        this.path = path;
+    PcInput(Main app, Runnable onRevoked) {
         this.app = app;
         this.onRevoked = onRevoked;
     }
 
     void open(String grant) { this.grant = grant; }
 
+    void use(PadLink link) { this.link = link; }
+
     void close() {
         if (grant.isEmpty()) return;
         final String old = grant;
         final int h = app.host;
         grant = "";
+        if (link != null) link.close();
         queue.execute(() -> {
             try { Api.json(app, h, "/control-end", new JSONObject().put("grant", old), 4000); }
             catch (Exception ignored) { }
         });
     }
 
-    void send(String command) { queue.execute(() -> post(command)); }
+    void send(String command) {
+        if (link != null) link.send(command);
+        else queue.execute(() -> post(command));
+    }
 
     /** The network is slower than a finger: only the latest position is sent. */
     void move(float x, float y) {
@@ -54,31 +54,6 @@ final class PcInput {
             queue.execute(() -> {
                 int sum = nextScroll.getAndSet(0);
                 if (sum != 0) post("scroll " + at + " " + sum);
-            });
-    }
-
-    /** Relative movement of the touchpad: what piles up during a request goes in one. */
-    synchronized void slide(float dx, float dy) {
-        slideX += dx;
-        slideY += dy;
-        if (sliding) return;
-        sliding = true;
-        queue.execute(() -> {
-            String command;
-            synchronized (this) {
-                command = String.format(Locale.US, "rel %.1f %.1f", slideX, slideY);
-                slideX = slideY = 0;
-                sliding = false;
-            }
-            post(command);
-        });
-    }
-
-    void roll(int amount) {
-        if (nextRoll.getAndAdd(amount) == 0)
-            queue.execute(() -> {
-                int sum = nextRoll.getAndSet(0);
-                if (sum != 0) post("scroll " + sum);
             });
     }
 
@@ -116,7 +91,7 @@ final class PcInput {
     private void post(String command) {
         if (command == null) return;
         try {
-            Api.json(app, app.host, path, new JSONObject().put("input", command).put("grant", grant), 4000);
+            Api.json(app, app.host, "/video-ctl", new JSONObject().put("input", command).put("grant", grant), 4000);
         } catch (Exception e) {
             boolean closed = e.getMessage() != null && e.getMessage().startsWith(L.t("control is closed, open the lock again"));
             app.runOnUiThread(() -> {

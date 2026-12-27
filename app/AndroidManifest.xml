@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ee.nikita.remote" android:versionCode="45" android:versionName="22.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ee.nikita.remote" android:versionCode="46" android:versionName="22.1">
   <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -10,6 +10,7 @@
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
   <uses-permission android:name="android.permission.VIBRATE"/>
+  <uses-permission android:name="android.permission.WAKE_LOCK"/>
   <uses-feature android:name="android.hardware.camera" android:required="false"/>
   <queries><package android:name="com.tailscale.ipn"/><intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
   <application android:name=".App" android:label="longarm" android:icon="@mipmap/ic_app" android:usesCleartextTraffic="true" android:allowBackup="false">

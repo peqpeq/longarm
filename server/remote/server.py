@@ -91,10 +91,22 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             self.reply(500, {"error": str(e)[:200]})
 
+    def follow_pad(self, grant):
+        """The touchpad: one connection, a command per line, under the same fingerprint as control of the screen."""
+        security.INPUT.check(grant)
+        self.connection.settimeout(90)      # the phone sends an empty line every half a minute
+        while line := self.rfile.readline(2000):
+            if os.path.exists(BLOCK):
+                break
+            if command := line.decode(errors="replace").strip():
+                security.INPUT.check(grant)
+                pad.send(command)
+        self.reply(200, {})
+
     def check_allowed(self, path):
         """Features the owner switched off on this computer."""
         feature = {"/screen": "screen", "/video": "screen", "/view": "screen", "/control": "input",
-                   "/pad": "input",
+                   "/pad-stream": "input",
                    "/clip": "clipboard", "/upload": "files", "/outbox": "files", "/outbox-file": "files", "/find": "files",
                    "/found": "files", "/notify": "notifications"}.get(path)
         if feature:
@@ -121,7 +133,7 @@ class Handler(BaseHTTPRequestHandler):
             security.FILES.check(query.get("g", ""))
             self.reply(200, {"files": finder.search(query.get("q", ""))})
         elif path == "/ring":      # a phone waits here to be found
-            self.reply(200, ring.wait(float(query.get("since", "0"))))
+            self.reply(200, ring.wait(self.member["id"], float(query.get("since", "0"))))
         elif path == "/outbox-file":
             self.send_file(outbox.path(query.get("id", "")))
         elif path == "/usage":
@@ -144,6 +156,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def post(self, path, query):
         self.check_allowed(path)
+        if path == "/pad-stream":
+            return self.follow_pad(query.get("g", ""))
         length = int(self.headers.get("Content-Length") or 0)
         if path == "/upload":
             if not 0 <= length <= 4 << 30:
@@ -171,11 +185,6 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/control":
             security.signed(self.member["id"], "control", body)
             return self.reply(200, {"grant": security.INPUT.new()})
-        if path == "/pad":      # the touchpad: the same fingerprint as control of the live screen
-            security.INPUT.check(str(body.get("grant", "")))
-            if not pad.send(str(body.get("input", ""))):
-                return self.reply(400, {"error": t("unknown input")})
-            return self.reply(200, {})
         if path == "/files-access":
             security.signed(self.member["id"], "files", body)
             return self.reply(200, {"grant": security.FILES.new()})
