@@ -2,7 +2,7 @@
 # the programs need lang/ and art/ next to src/.
 [project]
 name = "longarm"
-version = "24.0"
+version = "24.1"
 description = "Control your Linux PC from an Android phone"
 readme = "README.md"
 license = "MIT"

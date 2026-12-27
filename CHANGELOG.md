@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 24.1
 
 - Settings offer “Claude + local” and the like as choices of their own, instead of the cheap chat switch
 - The local model answers in a fixed shape and gets examples: far fewer wrong or broken commands
