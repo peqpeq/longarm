@@ -21,7 +21,10 @@ SOURCE = "@DEFAULT_AUDIO_SOURCE@"
 
 FEATURES = ("screen", "input", "clipboard", "files", "power", "chat", "notifications")
 AGENTS = ("claude", "codex", "ollama", "command", "none")
+TOOL_AGENTS = ("claude", "codex")      # agents that have tools of their own
+ACCESS = ("web", "read", "run")
 DEFAULTS = {
+    "grants": {},                    # per agent, what the owner allowed it: {"codex": {"web": True}}
     "id": socket.gethostname(),      # the phone signs requests for this id
     "name": socket.gethostname(),
     "downloads": "~/Downloads/phone",
@@ -48,6 +51,12 @@ def save(values):
     os.makedirs(CONFIG_DIR, mode=0o700, exist_ok=True)
     with os.fdopen(os.open(SETTINGS_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
         json.dump(values, f, indent=2, ensure_ascii=False)
+
+
+def access(agent):
+    """What the owner allowed this agent; everything is off until switched on."""
+    granted = settings()["grants"].get(agent, {})
+    return {key: bool(granted.get(key)) for key in ACCESS}
 
 
 def me():

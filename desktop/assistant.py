@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QComboBox
 from remote import config
 from widgets import Section, store
 from agent_setup import AgentSetup
+from agent_access import AgentAccess
 from remote.i18n import t
 
 AGENTS = [("claude", "Claude"), ("codex", "ChatGPT"), ("ollama", "Ollama"), ("command", "Command"), ("none", "Nobody")]
@@ -44,6 +45,7 @@ class Assistant(Section):
                                   t("for example: ollama run llama3.1"))
         self.command_caption = self.column.itemAt(self.column.indexOf(self.command) - 1).widget()
         self.setup = self.add(AgentSetup())
+        self.access = self.add(AgentAccess())
         self.models = []
         self.show_agent(values["agent"])
 
@@ -67,6 +69,7 @@ class Assistant(Section):
         models = CLAUDE_MODELS if agent == "claude" else ollama_models() if agent == "ollama" else []
         self.models = models
         self.setup.show_steps(agent, models)
+        self.access.show_access(agent)
         current = config.settings()["chat_model"]
         if models and current not in models:
             current = "sonnet" if agent == "claude" else models[0]
