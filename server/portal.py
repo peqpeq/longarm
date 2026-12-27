@@ -15,7 +15,8 @@ PORTAL = ("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop")
 SCREENCAST = (*PORTAL, "org.freedesktop.portal.ScreenCast")
 REMOTE = (*PORTAL, "org.freedesktop.portal.RemoteDesktop")
 BUTTONS = {"left": 272, "right": 273}
-KEYS = {"enter": [28], "backspace": [14], "esc": [1], "paste": [29, 47]}
+KEYS = {"enter": [28], "backspace": [14], "esc": [1], "paste": [29, 47], "tab": [15], "space": [57],
+        "arrowup": [103], "arrowdown": [108], "arrowleft": [105], "arrowright": [106]}
 
 
 class DesktopSession:
@@ -91,6 +92,10 @@ class DesktopSession:
 
     def move(self, node, x, y):
         self._notify("NotifyPointerMotionAbsolute", "(oa{sv}udd)", node, x, y)
+
+    def glide(self, dx, dy):
+        """Move the pointer from where it is."""
+        self._notify("NotifyPointerMotion", "(oa{sv}dd)", dx, dy)
 
     def button(self, name, pressed):
         self._notify("NotifyPointerButton", "(oa{sv}iu)", BUTTONS[name], int(pressed))

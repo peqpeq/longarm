@@ -55,6 +55,17 @@ final class SettingsScreen extends Dialog {
         notify.addView(toggle(L.t("Notifications and calls on the computer"),
             L.t("Messages and incoming calls of the phone pop up on the screen of the computer."), on, () -> notifications(!on)));
 
+        LinearLayout find = card(all, L.t("Find device"));
+        find.addView(toggle(L.t("Ring when the computer asks"),
+            L.t("The phone rings loudly even in silent mode. It keeps a connection to the computer and shows a quiet notification."),
+            Finder.enabled(app), () -> {
+                boolean next = !Finder.enabled(app);
+                if (next && android.os.Build.VERSION.SDK_INT >= 33)
+                    app.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 0);
+                Finder.enable(app, next);
+                paint();
+            }));
+
         LinearLayout computers = card(all, L.t("Computers"));
         for (int i = 0; i < Config.count(app); i++) {
             Config.Computer one = Config.get(app, i);

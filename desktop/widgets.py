@@ -15,6 +15,7 @@ SIDE = "#0F0D14"
 # line icons drawn like the logo: thick strokes with round ends, on a 24x24 grid
 ICONS = {
     "send": '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
+    "bell": '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
     "copy": '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
     "check": '<path d="M5 13l4 4L19 7"/>',
     "phone": '<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M11 17h2"/>',
@@ -111,7 +112,7 @@ def tile(action):
     made = QToolButton()
     made.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
     made.setIconSize(QSize(22, 22))
-    made.setMinimumHeight(70)
+    made.setMinimumHeight(62)
     made.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
     made.setCursor(Qt.CursorShape.PointingHandCursor)
     made.clicked.connect(lambda _: action())

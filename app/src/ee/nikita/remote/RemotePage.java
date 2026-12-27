@@ -23,7 +23,9 @@ final class RemotePage extends Page {
         buildPlayer(ui.section(l, L.t("Now playing")));
         buildScenes(ui.section(l, L.t("Scenes")));
         buildSound(ui.section(l, L.t("Sound")));
-        buildComputer(ui.section(l, L.t("Computer")));
+        LinearLayout computer = ui.section(l, L.t("Computer"));
+        computer.addView(ui.button(L.t("Touchpad and keyboard"), Ui.PICKED, () -> PadScreen.open(app)), ui.lp(-1, -2, 0, 0, 0, 0, 12));
+        buildComputer(computer);
         root = ui.scroll(l);
     }
 

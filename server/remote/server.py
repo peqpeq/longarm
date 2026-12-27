@@ -2,7 +2,7 @@
 import base64, json, os, shutil, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import approval, chat, chats, devices, finder, i18n, limits, net, notify, outbox, pairing, scenes, screen, security, stream, usage
+from . import approval, chat, chats, devices, finder, i18n, limits, net, notify, outbox, pad, pairing, ring, scenes, screen, security, stream, usage
 from .actions import BUTTONS, act
 from .config import BLOCK, PORT, me, require, settings
 from .i18n import t
@@ -94,6 +94,7 @@ class Handler(BaseHTTPRequestHandler):
     def check_allowed(self, path):
         """Features the owner switched off on this computer."""
         feature = {"/screen": "screen", "/video": "screen", "/view": "screen", "/control": "input",
+                   "/pad": "input",
                    "/clip": "clipboard", "/upload": "files", "/outbox": "files", "/outbox-file": "files", "/find": "files",
                    "/found": "files", "/notify": "notifications"}.get(path)
         if feature:
@@ -119,6 +120,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/find":      # names in the whole home folder: only after a fingerprint
             security.FILES.check(query.get("g", ""))
             self.reply(200, {"files": finder.search(query.get("q", ""))})
+        elif path == "/ring":      # a phone waits here to be found
+            self.reply(200, ring.wait(float(query.get("since", "0"))))
         elif path == "/outbox-file":
             self.send_file(outbox.path(query.get("id", "")))
         elif path == "/usage":
@@ -168,6 +171,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/control":
             security.signed(self.member["id"], "control", body)
             return self.reply(200, {"grant": security.INPUT.new()})
+        if path == "/pad":      # the touchpad: the same fingerprint as control of the live screen
+            security.INPUT.check(str(body.get("grant", "")))
+            if not pad.send(str(body.get("input", ""))):
+                return self.reply(400, {"error": t("unknown input")})
+            return self.reply(200, {})
         if path == "/files-access":
             security.signed(self.member["id"], "files", body)
             return self.reply(200, {"grant": security.FILES.new()})
@@ -180,6 +188,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"file": finder.offer(found)})
         if path == "/control-end":
             security.INPUT.revoke(str(body.get("grant", "")))
+            pad.stop()
             return self.reply(200, {})
         if path == "/wake":
             wake(str(body.get("host", "")))

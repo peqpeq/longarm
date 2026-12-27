@@ -311,6 +311,7 @@ public class Main extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        Finder.start(this);
         resumed = true;
         // the computers are only visible over Tailscale: ask it to connect (no-op when already connected)
         Tailscale.connect(this);

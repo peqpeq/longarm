@@ -24,18 +24,19 @@ final class ExchangePage extends Page {
     private byte[] pcImage;
     private LinearLayout offered, found;
     private EditText query;
+    private final java.util.Set<String> filters = new java.util.LinkedHashSet<>();
     private String grant = "";      // opened by a fingerprint for one computer, closes by itself
 
     ExchangePage(Main app) {
         super(app);
         LinearLayout l = ui.column();
+        buildSearch(ui.section(l, L.t("Find a file on the device")));
         buildToComputer(ui.section(l, L.t("To the computer")));
         buildFromComputer(ui.section(l, L.t("From the computer")));
         LinearLayout files = ui.section(l, L.t("Files"));
         files.addView(ui.button(L.t("Send a file or photo"), Ui.TILE, () -> pick("*/*", Main.PICK_FILES)));
         offered = ui.column();
         files.addView(offered, ui.lp(-1, -2, 0, 0, 12, 0, 0));
-        buildSearch(ui.section(l, L.t("Find a file on the computer")));
 
         AppWidgetManager widgets = AppWidgetManager.getInstance(app);
         ComponentName widget = new ComponentName(app, Remote.class);
@@ -109,21 +110,58 @@ final class ExchangePage extends Page {
     // ---------- search ----------
 
     private void buildSearch(LinearLayout section) {
-        LinearLayout row = ui.line();
+        LinearLayout bar = ui.line();      // one pill: the text and the round button inside it
+        bar.setBackground(ui.shape(0xFF1A1721, 28, 0x407C4DFF));
+        bar.setPadding(ui.dp(6), ui.dp(5), ui.dp(5), ui.dp(5));
         query = ui.field(L.t("Part of the name"));
+        query.setBackground(null);
         query.setSingleLine(true);
         query.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
         query.setOnEditorActionListener((v, a, e) -> { search(); return true; });
-        row.addView(query, ui.lp(0, -2, 1, 0, 0, 8, 0));
-        row.addView(ui.button(L.t("Find"), Ui.PICKED, this::search), ui.lp(-2, -2, 0, 0, 0, 0, 0));
-        section.addView(row);
+        bar.addView(query, ui.lp(0, -2, 1, 0, 0, 6, 0));
+        ImageView go = ui.tile(R.drawable.ic_search, Ui.ACCENT, L.t("Find"), this::search);
+        go.setBackground(ui.shape(Ui.ACCENT, 23, 0));
+        bar.addView(go, ui.lp(46, 46, 0, 0, 0, 0, 0));
+        section.addView(bar);
+
+        LinearLayout chips = ui.line();
+        String[][] kinds = {{"photo", "Photos"}, {"video", "Videos"}, {"document", "Documents"}, {"today", "Today"}};
+        for (String[] kind : kinds) {
+            TextView chip = ui.text(L.t(kind[1]), 12, Ui.MUTED);
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(0, ui.dp(8), 0, ui.dp(8));
+            chip.setBackground(ui.shape(Ui.TILE, 16, 0));
+            chip.setOnClickListener(x -> {
+                boolean on = !filters.remove(kind[0]) && filters.add(kind[0]);
+                chip.setTextColor(on ? Ui.TEXT : Ui.MUTED);
+                chip.setBackground(on ? ui.shape(Ui.PICKED, 16, Ui.ACCENT) : ui.shape(Ui.TILE, 16, 0));
+                search();
+            });
+            chips.addView(chip, ui.lp(0, -2, 1, chips.getChildCount() == 0 ? 0 : 6, 0, 0, 0));
+        }
+        section.addView(chips, ui.lp(-1, -2, 0, 0, 8, 0, 0));
         found = ui.column();
         section.addView(found, ui.lp(-1, -2, 0, 0, 10, 0, 0));
     }
 
+    /** A coloured square with the ending of the file. */
+    private TextView badge(String name) {
+        String ending = name.substring(name.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT);
+        if (name.lastIndexOf('.') < 0 || ending.length() > 4) ending = "file";
+        int color = "jpg jpeg png webp heic gif".contains(ending) ? 0xFF5CD68A
+            : "mp4 mkv webm mov avi".contains(ending) ? 0xFFFFB86B
+            : "mp3 flac ogg m4a wav opus".contains(ending) ? 0xFF6BC5FF
+            : ending.equals("pdf") ? 0xFFFF6B7A : 0xFFB39DFF;
+        TextView badge = ui.font(ui.text(ending.toUpperCase(java.util.Locale.ROOT), 10, color), 700);
+        badge.setGravity(Gravity.CENTER);
+        badge.setBackground(ui.shape((color & 0xFFFFFF) | 0x26000000, 12, 0));
+        return badge;
+    }
+
     private void search() {
-        String q = query.getText().toString().trim();
-        if (q.isEmpty()) return;
+        String q = (query.getText().toString().trim() + " " + String.join(" ", filters)).trim();
+        if (q.isEmpty()) { found.removeAllViews(); return; }
+        app.hideKeyboard(query);
         final int h = app.host;
         if (grant.isEmpty()) {
             app.security.signed(h, "files", L.t("Find files on the computer"), "/files-access", r -> {
@@ -155,11 +193,21 @@ final class ExchangePage extends Page {
             String name = file.optString("name");
             String about = file.optString("folder") + "  ·  "
                 + android.text.format.Formatter.formatShortFileSize(app, file.optLong("size"));
-            LinearLayout line = ui.column();
-            line.setBackground(ui.shape(Ui.TILE, 16, 0));
-            line.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
-            line.addView(ui.text(name, 14, Ui.TEXT));
-            line.addView(ui.text(about, 12, Ui.MUTED));
+            LinearLayout line = ui.line();
+            line.setBackground(ui.shape(0xFF1A1721, 18, 0x14FFFFFF));
+            line.setPadding(ui.dp(10), ui.dp(10), ui.dp(12), ui.dp(10));
+            line.addView(badge(name), ui.lp(42, 42, 0, 0, 0, 12, 0));
+            LinearLayout words = ui.column();
+            TextView title = ui.font(ui.text(name, 14, Ui.TEXT), 500);
+            title.setSingleLine(true);
+            title.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            words.addView(title);
+            TextView place = ui.text(about, 12, Ui.MUTED);
+            place.setSingleLine(true);
+            place.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            words.addView(place, ui.lp(-1, -2, 0, 0, 2, 0, 0));
+            line.addView(words, ui.lp(0, -2, 1, 0, 0, 8, 0));
+            line.addView(ui.text("›", 20, Ui.MUTED));
             line.setOnClickListener(x -> ui.ask(name, new String[]{L.t("Open on computer"), L.t("To the phone")}, Ui.ACCENT,
                 () -> act(h, file.optString("id"), name, "open"), () -> act(h, file.optString("id"), name, "send")));
             found.addView(line, ui.lp(-1, -2, 0, 0, 0, 0, 6));
