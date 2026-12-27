@@ -68,26 +68,32 @@ class Spending(Section):
         head.addWidget(self.info, 1)
         head.addWidget(self.period)
         self.calendar = Calendar()
-        head.addWidget(button("‹", lambda: self.calendar.scroll(8), "close"))
-        head.addWidget(button("›", lambda: self.calendar.scroll(-8), "close"))
+        head.addWidget(button("‹", lambda: self.calendar.scroll(1), "close"))
+        head.addWidget(button("›", lambda: self.calendar.scroll(-1), "close"))
         self.column.addLayout(head)
         self.add(self.calendar)
         self.days, self.day = {}, None
         self.calendar.pointed.connect(self.point)
-        self.calendar.moved.connect(lambda: self.period.setText(self.calendar.period()))
+        self.calendar.moved.connect(self.turned)
+
+    def turned(self):
+        self.day = None
+        self.period.setText(self.calendar.period())
+        self.describe()
 
     def point(self, day):
         self.day = day
         self.describe()
 
     def describe(self):
-        """The day under the mouse, or everything when the mouse is elsewhere."""
+        """The day under the mouse, or the whole month on screen."""
         if self.day:
             found = self.days.get(self.day.isoformat(), {})
             title = f"{self.day.day} {MONTH_OF[self.day.month - 1]} {self.day.year}"
         else:
-            found = {key: sum(d.get(key, 0) for d in self.days.values()) for key in ("tokens", "requests", "quick", "cost")}
-            title = "Всего"
+            days = [d for date, d in self.days.items() if date.startswith(self.calendar.key())]
+            found = {key: sum(d.get(key, 0) for d in days) for key in ("tokens", "requests", "quick", "cost")}
+            title = "За месяц"
         self.info.setText(f"{title}: {spaced(found.get('tokens', 0))} токенов · запросов {found.get('requests', 0)}"
                           f" · бесплатных команд {found.get('quick', 0)} · ≈${found.get('cost', 0):.2f}")
 
