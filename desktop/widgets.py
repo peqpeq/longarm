@@ -13,6 +13,8 @@ SIDE = "#0F0D14"
 
 # line icons drawn like the logo: thick strokes with round ends, on a 24x24 grid
 ICONS = {
+    "copy": '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+    "check": '<path d="M5 13l4 4L19 7"/>',
     "phone": '<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M11 17h2"/>',
     "monitor": '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>',
     "add": '<rect x="5" y="3" width="11" height="18" rx="3"/><path d="M19 8v6M16 11h6"/>',
@@ -38,8 +40,11 @@ QFrame#step, QFrame#step_done {{ background: rgba(237,234,245,10); border: 1px s
 QFrame#step_done {{ border-color: rgba(92,214,138,90); }}
 QLabel#mark, QLabel#mark_done {{ background: {PICKED}; border-radius: 11px; font-size: 12px; qproperty-alignment: AlignCenter; }}
 QLabel#mark_done {{ background: rgba(92,214,138,50); color: #5CD68A; }}
-QLabel#command {{ background: #0B0A10; border-radius: 9px; padding: 8px 10px; font-family: monospace; font-size: 12px; }}
-QPushButton#small {{ padding: 6px 12px; min-height: 18px; font-size: 12px; border-radius: 10px; }}
+QFrame#terminal {{ background: #0B0A10; border: 1px solid rgba(124,77,255,70); border-radius: 10px; }}
+QLabel#command, QLabel#prompt {{ font-family: monospace; font-size: 12px; padding: 5px 0; }}
+QLabel#prompt {{ color: {ACCENT}; font-weight: bold; }}
+QPushButton#copy {{ border: none; border-radius: 7px; padding: 4px; min-width: 18px; min-height: 18px; }}
+QPushButton#copy:hover {{ background: {PICKED}; }}
 QLabel#online {{ color: #5CD68A; }}
 QFrame#plate_on {{ background: rgba(70,200,120,46); border: 1px solid #46C878; border-radius: 14px; }}
 QFrame#plate_off {{ background: rgba(255,90,103,46); border: 1px solid #FF5A67; border-radius: 14px; }}

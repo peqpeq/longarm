@@ -1,12 +1,12 @@
 """What it takes to make the chosen assistant work, step by step, with the commands and what is already done."""
 import os, platform, shutil
 
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import QApplication, QFrame, QHBoxLayout, QVBoxLayout, QWidget
 
 from remote import config
 from remote.i18n import t
-from widgets import button, clear, label
+from widgets import button, clear, icon, label
 
 MODEL = "qwen3.5:4b"      # fits an 8 GB video card with room to spare
 
@@ -70,17 +70,27 @@ class Step(QFrame):
         column.addLayout(head)
         if done:      # nothing left to type
             return
-        line = QHBoxLayout()
+        box = QFrame()
+        box.setObjectName("terminal")
+        line = QHBoxLayout(box)
+        line.setContentsMargins(12, 5, 6, 5)
         line.setSpacing(8)
-        line.addWidget(label(command, "command"), 1)
-        self.copy = button(t("Copy"), lambda: self.copied(command), "small")
-        line.addWidget(self.copy)
-        column.addLayout(line)
+        sign = label("$", "prompt")
+        sign.setFixedWidth(10)
+        line.addWidget(sign, 0, Qt.AlignmentFlag.AlignTop)
+        text = label(command, "command")
+        text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        line.addWidget(text, 1)
+        self.copy = button("", lambda: self.copied(command), "copy")
+        self.copy.setIcon(icon("copy"))
+        self.copy.setToolTip(t("Copy"))
+        line.addWidget(self.copy, 0, Qt.AlignmentFlag.AlignTop)
+        column.addWidget(box)
 
     def copied(self, command):
         QApplication.clipboard().setText(command)
-        self.copy.setText("✓")
-        QTimer.singleShot(1200, lambda: self.copy.setText(t("Copy")))
+        self.copy.setIcon(icon("check"))
+        QTimer.singleShot(1200, lambda: self.copy.setIcon(icon("copy")))
 
 
 class AgentSetup(QWidget):
@@ -94,11 +104,15 @@ class AgentSetup(QWidget):
     def show_steps(self, agent, models):
         """Redrawn only when something was done or another agent was chosen."""
         found = steps(agent, models)
-        if found == self.shown:
+        # a second pacman cannot start while one is at work: say so before the user tries
+        busy = os.path.exists("/var/lib/pacman/db.lck") and any("pacman" in c and not done for _, c, done in found)
+        if (found, busy) == self.shown:
             return
-        self.shown = found
+        self.shown = found, busy
         clear(self.column)
         for number, step in enumerate(found, 1):
             self.column.addWidget(Step(number, *step))
+        if busy:
+            self.column.addWidget(label(t("Another installation is running: wait for it to finish."), "muted"))
         if found and all(done for _, _, done in found):
             self.column.addWidget(label(t("● Ready to use"), "online"))

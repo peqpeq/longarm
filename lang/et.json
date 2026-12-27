@@ -16,6 +16,7 @@
  "After changes press “Add a phone” so the phone gets the new list.": "Pärast muudatusi vajuta „Lisa telefon“, et telefon saaks uue nimekirja.",
  "Allow access": "Luba ligipääs",
  "Allow longarm to read notifications": "Luba longarmile ligipääs teavitustele",
+ "Another installation is running: wait for it to finish.": "Käimas on teine paigaldus: oota, kuni see lõpeb.",
  "Any program: reads the request on stdin, prints the answer.": "Suvaline programm: loeb päringu sisendist ja trükib vastuse.",
  "April": "Aprill",
  "Ask the computer": "Küsi arvutilt",
