@@ -1,47 +1,71 @@
-"""Statistics: what is left of the Claude and ChatGPT subscriptions."""
-from PyQt6.QtWidgets import QProgressBar, QVBoxLayout
+"""What is left of the subscription of the assistant in use, compactly, with warnings."""
+from PyQt6.QtWidgets import QHBoxLayout, QProgressBar, QVBoxLayout, QWidget
 
-from remote import limits
+from remote import config, limits, models
 from remote.i18n import t
 from widgets import Section, clear, label
 from work import in_background
 
 PERIODS = {"5h": "5 hours", "week": "week"}
+NAMES = {"claude": "Claude", "codex": "ChatGPT"}
 
 
-def read_all():
-    return [(name, limits.read(agent)) for agent, name in (("claude", "Claude"), ("codex", "ChatGPT"))]
+def line(row):
+    """One limit on one line: period, thin bar, what is left and until when."""
+    made = QWidget()
+    across = QHBoxLayout(made)
+    across.setContentsMargins(0, 0, 0, 0)
+    across.setSpacing(10)
+    period = label(t(PERIODS[row["window"]]), "limit")
+    period.setFixedWidth(62)
+    across.addWidget(period)
+    bar = QProgressBar()
+    bar.setObjectName("low" if limits.trouble(row) else "left")
+    bar.setTextVisible(False)
+    bar.setFixedSize(180, 4)
+    bar.setValue(row["left"])
+    across.addWidget(bar)
+    rest = label(t("{}% left · until {}", row["left"], row["resets"]), "limit")
+    rest.setWordWrap(False)
+    across.addWidget(rest)
+    across.addStretch(1)
+    return made
 
 
 class Limits(Section):
+    """On the home page: only the assistant and the model that answer now."""
+
     def __init__(self):
         super().__init__(t("Limit left"))
+        self.title = self.column.itemAt(0).widget()
         self.list = QVBoxLayout()
-        self.list.setSpacing(6)
+        self.list.setSpacing(4)
         self.column.addLayout(self.list)
         self.shown, self.busy = None, False
-        self.list.addWidget(label("…", "muted"))
+        self.setVisible(config.settings()["agent"] in NAMES)
 
     def refresh(self):
-        if not self.busy and (self.isVisible() or self.shown is None):
+        agent = config.settings()["agent"]
+        if agent not in NAMES:
+            self.setVisible(False)
+            return
+        if not self.busy:
             self.busy = True
-            in_background(self, read_all, self.show_limits)
+            model = models.chosen(agent)
+            in_background(self, lambda: (agent, model, limits.of_model(limits.read(agent), model)), self.show_limits)
 
     def show_limits(self, found, error):
         self.busy = False
         if found is None or found == self.shown:
             return
         self.shown = found
+        agent, model, rows = found
+        self.setVisible(bool(rows))
+        name = models.title(model) if model else NAMES[agent]
+        self.title.setText(f"{t('Limit left')} · {name}")
         clear(self.list)
-        for name, rows in found:
-            for row in rows:
-                self.list.addWidget(label(t("{} · {}: {}% left, renews {}", name, t(PERIODS[row["window"]]),
-                                            row["left"], row["resets"])))
-                bar = QProgressBar()
-                bar.setObjectName("low" if row["left"] < 20 else "left")
-                bar.setTextVisible(False)
-                bar.setFixedHeight(8)
-                bar.setValue(row["left"])
-                self.list.addWidget(bar)
-        if not any(rows for _, rows in found):
-            self.list.addWidget(label(t("Sign in to Claude Code or Codex to see it."), "muted"))
+        for row in rows:
+            self.list.addWidget(line(row))
+        for row in rows:
+            if limits.trouble(row):
+                self.list.addWidget(label("⚠ " + limits.warning(NAMES[agent], row), "warning"))

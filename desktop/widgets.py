@@ -55,6 +55,8 @@ QLabel#spent {{ color: #B39DFF; font-size: 12px; }}
 QProgressBar#left, QProgressBar#low {{ border: none; border-radius: 4px; background: rgba(237,234,245,25); }}
 QProgressBar#left::chunk {{ background: {ACCENT}; border-radius: 4px; }}
 QProgressBar#low::chunk {{ background: #FF5A67; border-radius: 4px; }}
+QLabel#limit {{ color: {MUTED}; font-size: 12px; }}
+QLabel#warning {{ color: #FFB86B; font-size: 12px; }}
 QLabel#online {{ color: #5CD68A; }}
 QFrame#plate_on {{ background: rgba(70,200,120,46); border: 1px solid #46C878; border-radius: 14px; }}
 QFrame#plate_off {{ background: rgba(255,90,103,46); border: 1px solid #FF5A67; border-radius: 14px; }}

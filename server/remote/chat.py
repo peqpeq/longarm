@@ -2,12 +2,13 @@
 import json, re, time, urllib.parse
 
 import discordctl
-from . import agents, cheap, chats, net, power, scenes, usage
+from . import agents, cheap, chats, limits, net, power, scenes, usage
 from .actions import act
 from .audio import level, sinks, volume
 from .config import me, require, settings
 from .i18n import t
 from .media import media
+from .shell import run
 from .power import locked
 from .windows import apps, windows
 
@@ -231,6 +232,10 @@ def ask(text, chosen, ident=""):
         tokens += more
 
     def finish(reply, confirm=(), screen=None, note=""):
+        agent = settings()["agent"]
+        for warning in limits.news(agent, {"claude": "Claude", "codex": "ChatGPT"}.get(agent, agent)):
+            reply += "\n⚠ " + warning
+            run("notify-send", "--", "longarm", warning)
         chats.add(chat["id"], text, reply, tokens, claude_id=session.claude_id, history=session.history, note=note)
         return {"reply": reply, "confirm": list(confirm), "screen": screen, "tokens": tokens, "chat": chat["id"]}
 

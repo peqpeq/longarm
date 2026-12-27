@@ -2,9 +2,10 @@
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QWidget
 
-from remote import config, models, usage
+from remote import config, limits, models, usage
 from remote.i18n import t
 from widgets import clear, label, spaced
+from work import in_background
 
 
 def spending(row):
@@ -16,7 +17,7 @@ def spending(row):
 
 
 class Card(QFrame):
-    def __init__(self, row, picked, choose):
+    def __init__(self, row, picked, choose, rows):
         super().__init__()
         self.setObjectName("model_on" if picked else "model")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -30,7 +31,12 @@ class Card(QFrame):
         if row["recommended"]:
             head.addWidget(label(t("Recommended"), "badge"))
         column.addLayout(head)
-        for text, name in ((t(row["about"]) if row["about"] else "", "muted"), (spending(row), "spent"),
+        own = limits.of_model(rows, row["id"])
+        left = "  ·  ".join(t("{}: {}% left", t("5 hours" if r["window"] == "5h" else "week"), r["left"]) for r in own)
+        if any(limits.trouble(r) for r in own):
+            column.addWidget(label("⚠ " + left, "warning"))
+            left = ""
+        for text, name in ((left, "limit"), (t(row["about"]) if row["about"] else "", "muted"), (spending(row), "spent"),
                            (t("{} GB on disk, free to use", f"{row['size'] / 1e9:.1f}") if row["size"] else "", "muted")):
             if text:
                 column.addWidget(label(text, name))
@@ -46,11 +52,16 @@ class ModelCards(QWidget):
         self.column.setContentsMargins(0, 0, 0, 0)
         self.column.setSpacing(8)
         self.agent, self.shown = None, None
+        self.limits, self.asking = {}, set()
 
     def show_models(self, agent):
         self.agent = agent
         rows, picked = models.catalog(agent), models.chosen(agent)
-        state = [(row["id"], spending(row)) for row in rows], picked
+        known = self.limits.get(agent, [])
+        if agent in ("claude", "codex") and agent not in self.asking:      # asking starts a program: in background
+            self.asking.add(agent)
+            in_background(self, lambda: limits.read(agent), lambda found, error: self.got_limits(agent, found))
+        state = [(row["id"], spending(row)) for row in rows], picked, [r["left"] for r in known]
         if state == self.shown:
             return
         self.shown = state
@@ -58,8 +69,15 @@ class ModelCards(QWidget):
         if rows:
             self.column.addWidget(label(t("Model"), "section"))
         for row in rows:
-            self.column.addWidget(Card(row, row["id"] == picked, self.choose))
+            self.column.addWidget(Card(row, row["id"] == picked, self.choose, known))
         self.setVisible(bool(rows))
+
+    def got_limits(self, agent, found):
+        self.asking.discard(agent)
+        if found and found != self.limits.get(agent):
+            self.limits[agent] = found
+            if agent == self.agent:
+                self.show_models(agent)
 
     def choose(self, ident):
         values = config.settings()
