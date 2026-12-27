@@ -96,6 +96,10 @@ through adding my phone. Ask me before every command that needs sudo, and do not
 
 Computers and phones join one network with a one time code. On a computer press **Add a device**; on the phone scan the QR code, on another computer press **Join a network** and type the address and the code. Every device gets a key of its own and the computers keep only hashes of the keys, sharing the list among themselves. Remove a device from the list and it is shut out; a computer that was asleep learns of it when it wakes. A phone controls every computer of the network, and a computer can use another one from its sidebar (player, volume, lock, monitors, sleep, clipboard, files, a screenshot). Phones cannot be controlled from a computer.
 
+## Assistant
+
+What the direct commands do not understand goes to the assistant chosen in **Settings**: Claude Code, ChatGPT (Codex CLI, `codex login`), a local Ollama model, any command of your own, or nobody.
+
 ## Security
 
 - The service listens on the Tailscale address only, and every request carries a secret token.

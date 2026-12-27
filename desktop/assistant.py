@@ -4,11 +4,12 @@ import json, urllib.request
 from PyQt6.QtWidgets import QComboBox
 
 from remote import config
-from widgets import Section, Segmented, store
+from widgets import Section, store
 from remote.i18n import t
 
-AGENTS = [("claude", "Claude"), ("ollama", "Ollama"), ("command", "Command"), ("none", "Nobody")]
+AGENTS = [("claude", "Claude"), ("codex", "ChatGPT"), ("ollama", "Ollama"), ("command", "Command"), ("none", "Nobody")]
 ABOUT = {"claude": "Claude Code you are signed in to on this computer. Spends tokens.",
+         "codex": "ChatGPT through the Codex CLI signed in on this computer (codex login).",
          "ollama": "A model on this computer: free, Ollama has to be installed.",
          "command": "Any program: reads the request on stdin, prints the answer.",
          "none": "Only the built-in commands (“pause”, “turn off monitors”…). Free."}
@@ -27,7 +28,11 @@ class Assistant(Section):
     def __init__(self):
         super().__init__(t("Chat assistant"))
         values = config.settings()
-        self.add(Segmented([(key, t(name)) for key, name in AGENTS], values["agent"], self.choose))
+        keys = [key for key, _ in AGENTS]
+        chooser = self.add(QComboBox())
+        chooser.addItems([t(name) for _, name in AGENTS])
+        chooser.setCurrentIndex(keys.index(values["agent"]) if values["agent"] in keys else 0)
+        chooser.activated.connect(lambda n: self.choose(keys[n]))
         self.about = self.label("", "muted")
         self.model_caption = self.label(t("Model"), "muted")
         self.model = self.add(QComboBox())

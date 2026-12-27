@@ -14,12 +14,13 @@ KEYS_DIR = CONFIG_DIR + "/keys"      # public keys of the members, for signature
 BLOCK = CONFIG_DIR + "/blocked"      # while this file exists the phone is shut out
 CACHE_DIR = os.path.expanduser("~/.cache/phone-remote")
 CLAUDE = shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
+CODEX = shutil.which("codex") or os.path.expanduser("~/.local/bin/codex")
 
 SINK = "@DEFAULT_AUDIO_SINK@"
 SOURCE = "@DEFAULT_AUDIO_SOURCE@"
 
 FEATURES = ("screen", "input", "clipboard", "files", "power", "chat", "notifications")
-AGENTS = ("claude", "ollama", "command", "none")
+AGENTS = ("claude", "codex", "ollama", "command", "none")
 DEFAULTS = {
     "id": socket.gethostname(),      # the phone signs requests for this id
     "name": socket.gethostname(),

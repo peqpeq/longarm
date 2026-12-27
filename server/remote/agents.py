@@ -2,7 +2,7 @@
 import json, os, shlex, subprocess, urllib.request
 
 from . import usage
-from .config import CACHE_DIR, CLAUDE, settings
+from .config import CACHE_DIR, CLAUDE, CODEX, settings
 from .i18n import t
 
 
@@ -30,12 +30,45 @@ def claude(session, system, message):
     return out["result"], tokens
 
 
+def codex(session, system, message):
+    """ChatGPT through the Codex CLI and the account it is signed in to."""
+    if not os.path.exists(CODEX):
+        raise ValueError(t("Codex CLI is not installed on the computer"))
+    os.makedirs(CACHE_DIR, mode=0o700, exist_ok=True)
+    past = "".join(f"User: {asked}\nYou: {answered}\n" for asked, answered in session.history[-4:])
+    # it only has to answer: nothing may be written, run or remembered
+    args = [CODEX, "exec", "--json", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only",
+            "-c", "features.shell_tool=false", "-"]
+    r = subprocess.run(args, input=f"{system}\n\n{past}{message}", cwd=CACHE_DIR, capture_output=True, text=True,
+                       timeout=110)
+    answer, tokens, failure = "", 0, ""
+    for line in r.stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        item, used = event.get("item") or {}, event.get("usage") or {}
+        if event.get("type") == "item.completed" and item.get("type") == "agent_message":
+            answer = item.get("text", "")
+        elif event.get("type") == "turn.completed":
+            tokens += (used.get("input_tokens") or 0) + (used.get("output_tokens") or 0)
+        elif event.get("type") in ("error", "turn.failed"):
+            failure = str(event.get("message") or event.get("error"))
+    if tokens:
+        usage.record(tokens, model="chatgpt")
+    if not answer:
+        raise ValueError((failure or r.stderr.strip())[-200:] or t("the agent failed"))
+    return answer, tokens
+
+
 def ollama(session, system, message):
     messages = [{"role": "system", "content": system}]
     for asked, answered in session.history[-6:]:
         messages += [{"role": "user", "content": asked}, {"role": "assistant", "content": answered}]
     messages.append({"role": "user", "content": message})
-    body = {"model": settings()["chat_model"], "messages": messages, "stream": False}
+    # no long reasoning, JSON only, a small context, and the video memory is freed soon after
+    body = {"model": settings()["chat_model"], "messages": messages, "stream": False, "think": False, "format": "json",
+            "options": {"num_ctx": 8192}, "keep_alive": "2m"}
     request = urllib.request.Request(settings()["ollama_url"].rstrip("/") + "/api/chat", json.dumps(body).encode(),
                                      {"Content-Type": "application/json"})
     out = json.load(urllib.request.urlopen(request, timeout=110))
@@ -57,7 +90,7 @@ def command(session, system, message):
     return r.stdout.strip(), 0
 
 
-BACKENDS = {"claude": claude, "ollama": ollama, "command": command}
+BACKENDS = {"claude": claude, "codex": codex, "ollama": ollama, "command": command}
 
 
 def answer(session, system, message):
