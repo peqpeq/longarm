@@ -1,6 +1,6 @@
 """The look of the phone app on the desktop: colours and the building blocks of the pages."""
-from PyQt6.QtCore import QByteArray, QEvent, QObject, QRectF, QSize, Qt
-from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
+from PyQt6.QtCore import QByteArray, QEvent, QObject, QPointF, QRectF, QSize, Qt
+from PyQt6.QtGui import QBrush, QColor, QFont, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtWidgets import (QAbstractButton, QButtonGroup, QHBoxLayout, QLabel, QLineEdit, QPushButton,
                              QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
@@ -206,13 +206,22 @@ class Switch(QAbstractButton):
         painter.drawEllipse(QRectF(track.x() + (21 if on else 3), track.y() + 3, 16, 16))
 
 
+def short(number):
+    """19 640 -> "19,6к": short enough to stand above a point."""
+    if number < 1000:
+        return str(number)
+    return f"{number / 1000:.1f}".rstrip("0").rstrip(".").replace(".", ",") + "к"
+
+
 class Chart(QWidget):
-    """Bars: tokens spent in each of the last days."""
+    """Tokens per day drawn like a temperature forecast: a smooth line, points and their values."""
+
+    TOP, BOTTOM = 26, 24      # room for the values above and the dates below
 
     def __init__(self):
         super().__init__()
         self.days = []
-        self.setMinimumHeight(130)
+        self.setMinimumHeight(190)
         self.setMouseTracking(True)
 
     def show_days(self, days):
@@ -225,23 +234,49 @@ class Chart(QWidget):
             day = self.days[min(int(event.position().x() * len(self.days) / max(self.width(), 1)), len(self.days) - 1)]
             self.setToolTip(f"{day['date'][8:]}.{day['date'][5:7]}: {spaced(day['tokens'])} токенов")
 
+    def points(self):
+        step = self.width() / len(self.days)
+        floor = self.height() - self.BOTTOM
+        top = max(day["tokens"] for day in self.days) or 1
+        return [QPointF(step * (n + 0.5), floor - 6 - (floor - 6 - self.TOP) * day["tokens"] / top)
+                for n, day in enumerate(self.days)]
+
     def paintEvent(self, _):
         if not self.days:
             return
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        points, floor = self.points(), self.height() - self.BOTTOM
+        line = QPainterPath(points[0])
+        for start, end in zip(points, points[1:]):
+            # both handles are level with their point: the curve never dips below a day's value
+            middle = (start.x() + end.x()) / 2
+            line.cubicTo(QPointF(middle, start.y()), QPointF(middle, end.y()), end)
+
+        area = QPainterPath(line)
+        area.lineTo(points[-1].x(), floor)
+        area.lineTo(points[0].x(), floor)
+        area.closeSubpath()
+        fade = QLinearGradient(0, self.TOP, 0, floor)
+        fade.setColorAt(0, QColor(124, 77, 255, 110))
+        fade.setColorAt(1, QColor(124, 77, 255, 0))
+        painter.fillPath(area, QBrush(fade))
+        painter.strokePath(line, QPen(QColor(ACCENT), 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+
         small = QFont(self.font())
-        small.setPixelSize(10)
+        small.setPixelSize(11)
         painter.setFont(small)
-        step, height = self.width() / len(self.days), self.height() - 18
-        top = max(day["tokens"] for day in self.days) or 1
-        for n, day in enumerate(self.days):
-            tall = max(height * day["tokens"] / top, 4)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(ACCENT) if day["tokens"] else QColor(237, 234, 245, 30))
-            painter.drawRoundedRect(QRectF(n * step + 3, height - tall, step - 6, tall), 3, 3)
-            painter.setPen(QColor(MUTED))
-            painter.drawText(QRectF(n * step, height + 3, step, 15), Qt.AlignmentFlag.AlignCenter, day["date"][8:])
+        for n, (point, day) in enumerate(zip(points, self.days)):
+            today = n == len(self.days) - 1
+            painter.setPen(QPen(QColor(ACCENT), 2))
+            painter.setBrush(QColor(TEXT if today else BG))
+            painter.drawEllipse(point, 5 if today else 3.5, 5 if today else 3.5)
+            if day["tokens"]:
+                painter.setPen(QColor(TEXT))
+                painter.drawText(QRectF(point.x() - 30, point.y() - 22, 60, 14), Qt.AlignmentFlag.AlignCenter,
+                                 short(day["tokens"]))
+            painter.setPen(QColor(TEXT if today else MUTED))
+            painter.drawText(QRectF(point.x() - 30, floor + 6, 60, 16), Qt.AlignmentFlag.AlignCenter, day["date"][8:])
 
 
 def page(title, *rows):
