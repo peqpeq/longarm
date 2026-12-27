@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Settings offer “Claude + local” and the like as choices of their own, instead of the cheap chat switch
 - The local model answers in a fixed shape and gets examples: far fewer wrong or broken commands
 - A malformed answer of any agent no longer fails the request
 - `scripts/eval_model.py` measures how well a local model understands commands

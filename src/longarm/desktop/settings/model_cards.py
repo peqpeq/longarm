@@ -47,8 +47,9 @@ class Card(QFrame):
 
 
 class ModelCards(QWidget):
-    def __init__(self):
+    def __init__(self, heading="Model"):
         super().__init__()
+        self.heading = heading
         self.column = QVBoxLayout(self)
         self.column.setContentsMargins(0, 0, 0, 0)
         self.column.setSpacing(8)
@@ -68,7 +69,7 @@ class ModelCards(QWidget):
         self.shown = state
         clear(self.column)
         if rows:
-            self.column.addWidget(label(t("Model"), "section"))
+            self.column.addWidget(label(t(self.heading), "section"))
         for row in rows:
             self.column.addWidget(Card(row, row["id"] == picked, self.choose, known))
         self.setVisible(bool(rows))

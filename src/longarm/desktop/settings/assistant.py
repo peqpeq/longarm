@@ -2,14 +2,18 @@
 from PyQt6.QtWidgets import QComboBox
 
 from longarm.core import config
-from longarm.desktop.ui.widgets import Section, Switch, store
+from longarm.desktop.ui.widgets import Section, store
 from longarm.desktop.settings.agent_setup import AgentSetup, running
 from longarm.desktop.settings.agent_access import AgentAccess
 from longarm.desktop.settings.model_cards import ModelCards
 from longarm.assistant.models import ollama_models
 from longarm.core.i18n import t
 
-AGENTS = [("claude", "Claude"), ("codex", "ChatGPT"), ("ollama", "Ollama"), ("command", "Command"), ("none", "Nobody")]
+# (agent, whether the local model takes the plain commands first, name)
+MODES = [("claude", True, "Claude + local"), ("claude", False, "Claude"), ("codex", True, "ChatGPT + local"),
+         ("codex", False, "ChatGPT"), ("ollama", False, "Ollama"), ("command", True, "Command + local"),
+         ("command", False, "Command"), ("none", False, "Nobody")]
+WITH_LOCAL = {agent for agent, local, _ in MODES if local}
 ABOUT = {"claude": "Claude Code you are signed in to on this computer. Spends tokens.",
          "codex": "ChatGPT through the Codex CLI signed in on this computer (codex login).",
          "ollama": "A model on this computer: free, Ollama has to be installed.",
@@ -21,11 +25,10 @@ class Assistant(Section):
     def __init__(self):
         super().__init__(t("Chat assistant"))
         values = config.settings()
-        keys = [key for key, _ in AGENTS]
         chooser = self.add(QComboBox())
-        chooser.addItems([t(name) for _, name in AGENTS])
-        chooser.setCurrentIndex(keys.index(values["agent"]) if values["agent"] in keys else 0)
-        chooser.activated.connect(lambda n: self.choose(keys[n]))
+        chooser.addItems([t(name) for _, _, name in MODES])
+        chooser.setCurrentIndex(self.mode(values))
+        chooser.activated.connect(lambda n: self.choose(*MODES[n][:2]))
         self.about = self.label("", "muted")
         self.cards = self.add(ModelCards())
         self.url = self.field(t("Ollama address"), values["ollama_url"], lambda v: store("ollama_url", v))
@@ -35,28 +38,28 @@ class Assistant(Section):
         self.command_caption = self.column.itemAt(self.column.indexOf(self.command) - 1).widget()
         self.setup = self.add(AgentSetup())
         self.access = self.add(AgentAccess())
-        self.cheap = self.add(Switch(t("Cheap chat: the local model first"), values["cheap"], self.set_cheap))
         self.cheap_note = self.label(t("Plain commands are done by the model on this computer for free; questions and "
                                        "anything unclear go to the assistant chosen above."), "muted")
-        self.local_cards = self.add(ModelCards())
+        self.local_cards = self.add(ModelCards("Local model for plain commands"))
         self.local_setup = self.add(AgentSetup())
         self.models = []
         self.show_agent(values["agent"])
 
-    def choose(self, agent):
+    @staticmethod
+    def mode(values):
+        """The line of MODES the settings stand for."""
+        wanted = values["agent"], bool(values["cheap"]) and values["agent"] in WITH_LOCAL
+        return next((n for n, (agent, local, _) in enumerate(MODES) if (agent, local) == wanted), 0)
+
+    def choose(self, agent, local):
         store("agent", agent)
+        store("cheap", local)
         self.show_agent(agent)
 
-    def set_cheap(self, on):
-        store("cheap", on)
-        self.show_cheap(config.settings()["agent"])
-
     def show_cheap(self, agent):
-        """The switch for the agents that cost something, and what the local model still needs."""
-        offered = agent in ("claude", "codex", "command")
-        on = offered and self.cheap.isChecked()
-        self.cheap.setVisible(offered)
-        self.cheap_note.setVisible(offered)
+        """With the local model first: which one, and what it still needs."""
+        on = agent in WITH_LOCAL and config.settings()["cheap"]
+        self.cheap_note.setVisible(on)
         self.local_cards.setVisible(False)
         self.local_setup.setVisible(on)
         if on:

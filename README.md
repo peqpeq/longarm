@@ -97,7 +97,7 @@ What the direct commands do not understand goes to the assistant chosen in **Set
 **Free commands.** Controlling the computer needs no model and no tokens: playback and sound, windows, desktops and
 programs, sites, monitors, power mode, scenes, the state of the computer and timers. Ask “help” in the chat for examples.
 **Limit left.** The Statistics view and the phone's usage window show what remains of the Claude and ChatGPT subscriptions.
-**Cheap chat** (off at first) lets a local Ollama model do plain commands; everything else goes to the chosen assistant.
+**Claude + local** (also with ChatGPT or your own command) in **Settings** lets a local Ollama model do plain commands for free; everything else goes to the chosen assistant.
 
 ## More from the phone
 
