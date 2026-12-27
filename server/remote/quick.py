@@ -2,11 +2,11 @@
 import re, threading, time, urllib.parse
 
 import discordctl
-from . import limits, models, power, scenes, usage
+from . import power, scenes
 from .actions import act
-from .audio import level, volume
-from .config import me, settings
-from .i18n import t, use, current
+from .audio import level, sinks, volume
+from .config import me
+from .i18n import t
 from .media import media
 from .screen import clip_get
 from .shell import run
@@ -150,10 +150,6 @@ def open_site(m):
     return False
 
 
-def search_on(address):
-    return lambda m: open_address(address + urllib.parse.quote(m[1]))
-
-
 def active(op):
     return lambda m: window("active", op)
 
@@ -175,12 +171,47 @@ def louder(sign):
     return lambda m: volume(f"{min(int(m[1]), 100)}%{sign}")
 
 
-def tell_time(m):
-    return said(time.strftime("%H:%M"))
+def shortcut(name):
+    """A KDE shortcut pressed for the user."""
+    return lambda m: run("busctl", "--user", "call", "org.kde.kglobalaccel", "/component/kwin",
+                         "org.kde.kglobalaccel.Component", "invokeShortcut", "s", name) and None
 
 
-def tell_date(m):
-    return said(time.strftime("%d.%m.%Y"))
+def next_layout(m):
+    run("busctl", "--user", "call", "org.kde.keyboard", "/Layouts", "org.kde.KeyboardLayouts", "switchToNextLayout")
+
+
+def power_mode(profile):
+    def run_it(m):
+        run("powerprofilesctl", "set", profile)
+    return run_it
+
+
+def tell_power_mode(m):
+    names = {"performance": t("performance"), "balanced": t("balanced"), "power-saver": t("power saving")}
+    mode = run("powerprofilesctl", "get")
+    return said(t("Power mode: {}", names.get(mode, mode)))
+
+
+HEADPHONES = r"head|phone|buds|науш|гарнитур|hyperx|cloud|arctis|kraken"
+SPEAKERS = r"speaker|колон|analog|аналог|встроенн|built-in"
+
+
+def output(pattern, without=None):
+    """Sound to the first output whose name fits; if none does, the assistant is asked."""
+    def run_it(m):
+        wanted = pattern or re.escape(m[1].strip())
+        for ident, name, selected in sinks():
+            if re.search(wanted, name, re.I) and not (without and re.search(without, name, re.I)):
+                if not selected:
+                    run("wpctl", "set-default", ident)
+                return said(t("Sound goes to {}", name))
+        return False
+    return run_it
+
+
+def only_monitor(which):
+    return lambda m: scenes.monitors(which)
 
 
 def tell_status(m):
@@ -202,20 +233,6 @@ def tell_playing(m):
 
 def tell_windows(m):
     return said("\n".join(f"• {w['title'][:50] or w['app']}" for w in windows()[:12]) or t("No open windows"))
-
-
-def tell_limits(m):
-    agent = settings()["agent"]
-    rows = limits.of_model(limits.read(agent), models.chosen(agent))
-    if not rows:
-        return said(t("This assistant has no limit to show"))
-    return said("\n".join(t("{}: {}% left, renews {}", t("5 hours" if r["window"] == "5h" else "week"), r["left"],
-                             r["resets"]) for r in rows))
-
-
-def tell_spent(m):
-    today = usage.summary()["today"]
-    return said(t("Today: {} tokens, requests {}, free commands {}", today["tokens"], today["requests"], today["quick"]))
 
 
 def tell_clipboard(m):
@@ -242,16 +259,6 @@ def later(delay, job):
     timer.daemon = True
     TIMERS.append(timer)
     timer.start()
-
-
-def remind(m):
-    text, language = m[3], current()
-    def ring():
-        use(language)
-        run("notify-send", "-u", "critical", "--", t("Reminder"), text)
-    if later(seconds(m[1], m[2]), ring) is False:
-        return False
-    return said(t("I will remind you at {}", time.strftime("%H:%M", time.localtime(time.time() + seconds(m[1], m[2])))))
 
 
 def delayed(count, unit, phrase):
@@ -286,23 +293,22 @@ def cancel_timers(m):
 def help_text(m):
     return said("\n".join([
         t("Free commands, for example:"),
-        t("• pause, next, louder, volume 40, mute"),
-        t("• close window, minimize, maximize, close telegram"),
-        t("• open youtube, open steam, google the weather"),
-        t("• lock, monitors off, night light on, cinema mode, screenshot"),
-        t("• what is playing, status, what time is it, limit, windows"),
-        t("• in 10 minutes pause, remind me in 20 minutes to call, cancel timers"),
+        t("• pause, next, louder, volume 40, mute, headphones, speakers"),
+        t("• close window, minimize, full screen, window left, next desktop, all windows"),
+        t("• open steam, close telegram, open youtube"),
+        t("• lock, monitors off, only the right monitor, night light on, cinema mode"),
+        t("• performance mode, change layout, screenshot"),
+        t("• what is playing, status, open windows"),
+        t("• in 10 minutes pause, cancel timers"),
     ]))
 
 
 NUMBER, UNIT = r"(\d+)? ?", r"(%s)" % "|".join(sorted(UNITS, key=len, reverse=True))
 MORE = [
     # timers
-    (rf"(?:через|in|after) {NUMBER}{UNIT} (?!напомни|remind)(.+)", in_time),
+    (rf"(?:через|in|after) {NUMBER}{UNIT} (.+)", in_time),
     (rf"(.+) (?:через|in|after) {NUMBER}{UNIT}", then_in),
-    (rf"{NUMBER}{UNIT} pärast (?!tuleta)(.+)", in_time),
-    (rf"(?:напомни(?: мне)?|remind me) (?:через|in) {NUMBER}{UNIT} (?:to |что )?(.+)", remind),
-    (rf"(?:tuleta meelde) {NUMBER}{UNIT} pärast (.+)", remind),
+    (rf"{NUMBER}{UNIT} pärast (.+)", in_time),
     (r"(?:отмени|сбрось) (?:все )?таймер(?:ы)?|cancel (?:all )?timers?|tühista taimerid", cancel_timers),
     # windows
     (r"(?:закрой)(?: это| активное)? окно|close (?:this |the )?window|sulge aken", active("close")),
@@ -310,7 +316,26 @@ MORE = [
     (r"разверни(?: это)?(?: окно)?|maximize(?: this)?(?: window)?|maksimeeri(?: aken)?", active("maximize")),
     (r"(?:перенеси|перемести|кинь)(?: окно)? на (?:другой|второй) (?:монитор|экран)|move (?:the )?window(?: to (?:the )?other (?:monitor|screen))?"
      r"|liiguta aken(?: teisele ekraanile)?", active("move")),
+    (r"(?:окно )?на весь экран|(?:сделай )?(?:во )?весь экран|fullscreen|full screen|täisekraan", shortcut("Window Fullscreen")),
+    (r"(?:окно |прижми (?:окно )?)?(?:влево|на левую половину)|(?:window |snap )?left half|aken vasakule", shortcut("Window Quick Tile Left")),
+    (r"(?:окно |прижми (?:окно )?)?(?:вправо|на правую половину)|(?:window |snap )?right half|aken paremale", shortcut("Window Quick Tile Right")),
+    (r"(?:покажи )?все окна|обзор окон|overview|show all windows|näita kõiki aknaid", shortcut("Overview")),
+    (r"(?:следующий|другой) (?:рабочий )?стол|next desktop|järgmine töölaud", shortcut("Switch to Next Desktop")),
+    (r"предыдущий (?:рабочий )?стол|previous desktop|eelmine töölaud", shortcut("Switch to Previous Desktop")),
+    # keyboard, monitors and power
+    (r"(?:смени|переключи|поменяй) (?:раскладку|язык(?: ввода| клавиатуры)?)|(?:switch|change) (?:keyboard )?layout|vaheta klaviatuuri", next_layout),
+    (r"(?:оставь )?только правый (?:монитор|экран)|(?:only the )?right monitor only|ainult parem monitor", only_monitor("right")),
+    (r"(?:оставь )?только левый (?:монитор|экран)|(?:only the )?left monitor only|ainult vasak monitor", only_monitor("left")),
+    (r"(?:включи )?(?:оба|все) (?:монитора|мониторы|экрана|экраны)|(?:both|all) monitors(?: on)?|mõlemad monitorid", only_monitor("all")),
+    (r"(?:включи )?(?:режим )?производительност[ьи]|performance mode|jõudlusrežiim", power_mode("performance")),
+    (r"(?:включи )?(?:режим )?энергосбережени[яе]|тихий режим|power sav(?:er|ing)(?: mode)?|säästurežiim", power_mode("power-saver")),
+    (r"(?:включи )?(?:обычный|сбалансированный) режим|balanced mode|tavarežiim", power_mode("balanced")),
+    (r"(?:какой )?режим питания|power mode|toiterežiim", tell_power_mode),
+    (r"яркость на минимум|min brightness", lambda m: act({"action": "brightness", "arg": 0})),
     # sound
+    (r"(?:(?:включи|переключи на|звук на|звук в) )?наушники|(?:sound to )?headphones|kõrvaklapid", output(HEADPHONES)),
+    (r"(?:(?:включи|переключи на|звук на) )?(?:колонки|динамики)|(?:sound to )?speakers|kõlarid", output(SPEAKERS, HEADPHONES)),
+    (r"(?:звук на|переключи звук на|sound to|heli) (.+)", output(None)),
     (r"(?:громче|погромче) на (\d{1,3}) ?%?|louder by (\d{1,3})", louder("+")),
     (r"(?:тише|потише) на (\d{1,3}) ?%?", louder("-")),
     (r"(?:громкость )?на максимум|максимальная громкость|(?:max|full) volume|maksimaalne helitugevus", lambda m: volume("100%")),
@@ -319,26 +344,18 @@ MORE = [
      lambda m: act({"action": "mic_volume", "arg": m[1] or m[2]})),
     (r"яркость на максимум|max brightness", lambda m: act({"action": "brightness", "arg": 100})),
     # questions about the computer
-    (r"который час|сколько (?:сейчас )?времени|what time is it|what's the time|mis kell on", tell_time),
-    (r"какое (?:сегодня )?число|какой (?:сегодня )?день|what (?:day|date) is it|mis kuupäev on", tell_date),
     (r"статус|состояние компа|как комп|status|how is the (?:computer|pc)|arvuti olek", tell_status),
     (r"сколько (?:свободного )?места(?: на диске)?|free (?:disk )?space|vaba ruum",
      lambda m: said(t("{} GB free on disk", free_space()))),
     (r"что (?:сейчас )?играет|что за (?:песня|трек)|what(?:'s| is) playing|mis mängib", tell_playing),
     (r"какие окна(?: открыты)?|список окон|что открыто|(?:list )?open windows|avatud aknad", tell_windows),
-    (r"(?:сколько (?:осталось )?)?лимит(?:а|ы)?|сколько лимита осталось|limit|limits|how much limit is left|limiit", tell_limits),
-    (r"сколько (?:потрачено )?токенов|расход токенов|tokens(?: used)?|kui palju tokeneid", tell_spent),
     (r"(?:какая )?громкость|volume|helitugevus", lambda m: said(level())),
     # clipboard and messages
     (r"что в буфере(?: обмена)?|what(?:'s| is) (?:in|on) the clipboard|mis on lõikelaual", tell_clipboard),
     (r"(?:скопируй|в буфер) (.+)|copy (.+)", lambda m: act({"action": "clipboard", "arg": m[1] or m[2]})),
     (r"(?:напиши на (?:комп|экран)|выведи сообщение) (.+)|show message (.+)", lambda m: act({"action": "notify", "arg": m[1] or m[2]})),
-    # sites and searches
+    # sites
     (r"(?:открой|зайди на|open|go to|ava) (.+)", open_site),
-    (r"(?:google|search for|guugelda) (.+)", search_on("https://www.google.com/search?q=")),
-    (r"(?:найди на ютубе|youtube|search youtube for) (.+)", search_on("https://www.youtube.com/results?search_query=")),
-    (r"(?:переведи|translate|tõlgi) (.+)", search_on("https://translate.google.com/?sl=auto&text=")),
-    (r"(?:найди на карте|покажи на карте|map of) (.+)", search_on("https://www.google.com/maps/search/")),
     # programs by name; the last ones, so that everything more exact comes first
     (r"(?:закрой|выруби|close|quit|sulge) (.+)", on_windows("close")),
     (r"(?:сверни|minimize|minimeeri) (.+)", on_windows("minimize")),
