@@ -114,7 +114,7 @@ public class Main extends Activity {
         TextView settings = ui.text("⚙", 20, Ui.MUTED);
         settings.setContentDescription(L.t("Settings"));
         settings.setPadding(ui.dp(12), 0, ui.dp(8), 0);
-        settings.setOnClickListener(x -> Menu.open(this));
+        settings.setOnClickListener(x -> SettingsScreen.open(this));
         top.addView(settings, new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.CENTER_VERTICAL));
         header.addView(top, ui.lp(-1, -2, 0, 0, 0, 0, 8));
         header.addView(hostSwitcher());
