@@ -9,21 +9,21 @@ COMMAND = re.compile(r"rel -?\d{1,4}(\.\d)? -?\d{1,4}(\.\d)?|click|right|down|up
                      r"|key (enter|backspace|esc|tab|space|arrowup|arrowdown|arrowleft|arrowright)"
                      r"|type [0-9a-f]{1,6}(\.[0-9a-f]{1,6}){0,199}")
 LOCK = threading.Lock()
-helper, used = None, 0.0
+running, used = None, 0.0
 
 
 def send(command):
     """False for something that is not a command."""
-    global helper, used
+    global running, used
     if not COMMAND.fullmatch(command):
         return False
     with LOCK:
         used = time.time()
-        if not helper or helper.poll() is not None:
-            helper = subprocess.Popen([sys.executable, helper("pointer")], stdin=subprocess.PIPE)
-            threading.Thread(target=watch, args=(helper,), daemon=True).start()
-        helper.stdin.write(f"{command}\n".encode())
-        helper.stdin.flush()
+        if not running or running.poll() is not None:
+            running = subprocess.Popen([sys.executable, helper("pointer")], stdin=subprocess.PIPE)
+            threading.Thread(target=watch, args=(running,), daemon=True).start()
+        running.stdin.write(f"{command}\n".encode())
+        running.stdin.flush()
     return True
 
 
@@ -35,7 +35,7 @@ def watch(process):
 
 def stop(process=None):
     with LOCK:
-        found = process or helper
+        found = process or running
         if found and found.poll() is None:
             found.terminate()
             try:

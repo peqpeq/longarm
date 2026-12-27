@@ -104,12 +104,12 @@ class Spending(Section):
         """The day under the mouse, or the whole month on screen."""
         if self.day:
             found = self.days.get(self.day.isoformat(), {})
-            title = t(MONTH_OF[self.day.month - 1], self.day.day, self.day.year) + ": "
+            heading = t(MONTH_OF[self.day.month - 1], self.day.day, self.day.year) + ": "
         else:
             days = [d for date, d in self.days.items() if date.startswith(self.calendar.key())]
             found = {key: sum(d.get(key, 0) for d in days) for key in ("tokens", "requests", "quick", "cost")}
-            title = ""      # the month is named next to the arrows
-        self.info.setText(title + t("{} tokens · requests {} · free commands {} · ≈${}", spaced(found.get("tokens", 0)),
+            heading = ""      # the month is named next to the arrows
+        self.info.setText(heading + t("{} tokens · requests {} · free commands {} · ≈${}", spaced(found.get("tokens", 0)),
                                     found.get("requests", 0), found.get("quick", 0), f"{found.get('cost', 0):.2f}"))
 
     def refresh(self):

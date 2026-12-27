@@ -164,10 +164,10 @@ def run_phrase(text, others):
     phrase = text.lower().strip(" .!?").replace("ё", "е")
     if any(word in phrase for word in others):
         return None
-    for pattern, do in RULES:
+    for pattern, handler in RULES:
         m = re.fullmatch(pattern, phrase)
         if m:
-            done = do(m)
+            done = handler(m)
             if done is False:      # not for this rule after all
                 continue
             return done if isinstance(done, dict) else {"reply": t("Done") + (f": {done}" if isinstance(done, str) and done else "")}

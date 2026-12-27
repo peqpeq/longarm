@@ -32,13 +32,13 @@ def later(delay, job):
 def delayed(count, unit, phrase):
     """Another instant command, later. Those that need a confirmation are not scheduled."""
     from longarm.assistant.commands.rules import RULES
-    for pattern, do in RULES:
+    for pattern, handler in RULES:
         m = re.fullmatch(pattern, phrase)
-        if m and do not in (in_time, then_in):
-            if getattr(do, "confirms", False):
+        if m and handler not in (in_time, then_in):
+            if getattr(handler, "confirms", False):
                 return said(t("Sleep, reboot and shutdown are not done on a timer: they need your confirmation"))
             delay = seconds(count, unit)
-            if later(delay, lambda: do(m)) is False:
+            if later(delay, lambda: handler(m)) is False:
                 return False
             return said(t("I will do it at {}", time.strftime("%H:%M", time.localtime(time.time() + delay))))
     return False

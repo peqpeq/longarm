@@ -87,8 +87,8 @@ def apps():
     found = {}
     for d in ("/usr/share/applications", os.path.expanduser("~/.local/share/applications")):
         for f in glob.glob(d + "/*.desktop"):
-            t = open(f, errors="replace").read().split("\n[Desktop Action")[0]
-            name = re.search(r"^Name=(.*)$", t, re.M)
-            if name and "NoDisplay=true" not in t:
+            entry = open(f, errors="replace").read().split("\n[Desktop Action")[0]
+            name = re.search(r"^Name=(.*)$", entry, re.M)
+            if name and "NoDisplay=true" not in entry:
                 found[os.path.basename(f)[:-8]] = name[1]
     return found

@@ -61,6 +61,16 @@ class OffTimer(unittest.TestCase):
 
 
 class Pad(unittest.TestCase):
+    def test_a_command_starts_the_helper_once_and_reaches_it(self):
+        with mock.patch.object(pad.subprocess, "Popen") as start, mock.patch.object(pad.threading, "Thread"), \
+             mock.patch.object(pad, "running", None):
+            start.return_value.poll.return_value = None
+            self.assertTrue(pad.send("click"))
+            self.assertTrue(pad.send("rel 1 2"))
+        start.assert_called_once()
+        self.assertTrue(start.call_args.args[0][1].endswith("helpers/pointer.py"))
+        start.return_value.stdin.write.assert_called_with(b"rel 1 2\n")
+
     def test_only_known_commands(self):
         for good in ("rel 3.5 -2.0", "click", "scroll -4", "key arrowup", "type 61.44f"):
             self.assertTrue(pad.COMMAND.fullmatch(good), good)

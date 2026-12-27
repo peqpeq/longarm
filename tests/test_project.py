@@ -28,6 +28,18 @@ class Project(unittest.TestCase):
                 with self.subTest(module.name):
                     importlib.import_module(module.name)
 
+    def test_no_import_is_overwritten(self):
+        """A variable with the name of an import breaks only when the line runs."""
+        for path in (paths.ROOT / "src").rglob("*.py"):
+            tree = ast.parse(path.read_text())
+            imported = {(a.asname or a.name).split(".")[0] for n in tree.body
+                        if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
+            assigned = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+            assigned |= {n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+            assigned |= {a.arg for n in ast.walk(tree) if isinstance(n, ast.arguments) for a in n.args + n.kwonlyargs}
+            with self.subTest(str(path.relative_to(paths.ROOT))):
+                self.assertEqual(sorted(imported & assigned), [])
+
     def test_translations_are_complete(self):
         texts = set(shown_texts())
         for language in ("ru", "et"):

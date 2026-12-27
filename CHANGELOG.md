@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed the touchpad without the screen, broken since 24.0
+
 ## 24.1
 
 - Settings offer “Claude + local” and the like as choices of their own, instead of the cheap chat switch
