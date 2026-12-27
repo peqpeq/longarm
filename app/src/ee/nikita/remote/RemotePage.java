@@ -26,6 +26,7 @@ final class RemotePage extends Page {
         LinearLayout computer = ui.section(l, L.t("Computer"));
         computer.addView(ui.button(L.t("Touchpad and keyboard"), Ui.PICKED, () -> PadScreen.open(app)), ui.lp(-1, -2, 0, 0, 0, 0, 12));
         buildComputer(computer);
+        buildTimer(ui.section(l, L.t("Shut down later")));
         root = ui.scroll(l);
     }
 
@@ -108,6 +109,37 @@ final class RemotePage extends Page {
         pc.addView(power);
     }
 
+    private LinearLayout times, running;
+    private TextView countdown;
+
+    /** Buttons to start the timer; while it runs, when it ends and the way to take it back. */
+    private void buildTimer(LinearLayout timer) {
+        times = ui.line();
+        int[] minutes = {15, 30, 60, 120};
+        String[] names = {L.t("{} min", 15), L.t("{} min", 30), L.t("{} h", 1), L.t("{} h", 2)};
+        for (int i = 0; i < minutes.length; i++) {
+            final int m = minutes[i];
+            times.addView(ui.button(names[i], Ui.TILE, () -> app.offTimer(app.host, m)), ui.lp(0, -2, 1, i == 0 ? 0 : 8, 0, 0, 0));
+        }
+        timer.addView(times);
+        running = ui.line();
+        running.setBackground(ui.shape(Ui.PICKED, 20, Ui.ACCENT));
+        running.setPadding(ui.dp(16), ui.dp(8), ui.dp(8), ui.dp(8));
+        countdown = ui.font(ui.text("", 15, Ui.TEXT), 600);
+        running.addView(countdown, ui.lp(0, -2, 1, 0, 0, 8, 0));
+        running.addView(ui.button(L.t("Cancel"), Ui.ACCENT, () -> app.offIn(app.host, 0)));
+        running.setVisibility(View.GONE);
+        timer.addView(running);
+    }
+
+    private void showTimer(int seconds) {
+        running.setVisibility(seconds > 0 ? View.VISIBLE : View.GONE);
+        times.setVisibility(seconds > 0 ? View.GONE : View.VISIBLE);
+        if (seconds <= 0) return;
+        String at = java.time.LocalTime.now().plusSeconds(seconds).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+        countdown.setText(L.t("Shuts down at {} · in {} min", at, (seconds + 59) / 60));
+    }
+
     /** One button, three meanings: "away" (lock, screens off, stay online), "back" and "wake" when unreachable. */
     private void leaveOrReturn() {
         if (asleep) Wake.send(app, app.host);
@@ -118,6 +150,7 @@ final class RemotePage extends Page {
     @Override void onStatus(int h, JSONObject s, boolean blocked, String about) {
         for (Knob k : new Knob[]{monitors, lock, night, rgb}) k.icon.setEnabled(s != null);
         asleep = s == null && !blocked;
+        showTimer(s == null ? 0 : s.optInt("off_in"));
         boolean gone = s != null && s.optBoolean("locked");
         away.paint(asleep ? R.drawable.ic_wake : gone ? R.drawable.ic_lock : R.drawable.ic_mon_off,
             asleep ? L.t("Wake") : gone ? L.t("I'm back") : L.t("Leaving"), asleep || gone);

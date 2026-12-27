@@ -2,7 +2,7 @@
 import os, re, threading, time, urllib.parse
 
 import discordctl
-from . import finder, power, scenes
+from . import finder, offtimer, power, scenes
 from .actions import act
 from .audio import level, sinks, volume
 from .config import me
@@ -284,6 +284,7 @@ def then_in(m):
 
 
 def cancel_timers(m):
+    offtimer.cancel()
     for timer in TIMERS:
         timer.cancel()
     TIMERS.clear()
@@ -312,6 +313,29 @@ def send_found(m):
         return False
     return {"reply": t("Send “{}” to the phone? Confirm with a fingerprint.", os.path.basename(found)), "send_file": found}
 
+
+def off_later(m):
+    """The phone asks to confirm before the timer is set."""
+    minutes = seconds(m[1], m[2]) // 60
+    if not 1 <= minutes <= offtimer.LONGEST:
+        return False
+    return {"reply": t("Please confirm"), "confirm": [{"target": me(), "action": f"off-in:{minutes}"}]}
+
+
+OFF = r"(?:выключи(?: комп| компьютер)?|выключение|shut ?down|power off|lulita arvuti valja|lülita arvuti välja)"
+
+
+def shutdown_rules():
+    """"shut down in 40 minutes" in either order."""
+    number, unit = r"(\d+)? ?", r"(%s)" % "|".join(sorted(UNITS, key=len, reverse=True))
+    return [(rf"{OFF} (?:через|in|after) {number}{unit}", off_later),
+            (rf"(?:через|in|after) {number}{unit} {OFF}", off_later),
+            (rf"{number}{unit} pärast {OFF}|{OFF} {number}{unit} pärast",
+             lambda m: off_later([None, m[1] or m[3], m[2] or m[4]])),
+            (r"(?:отмени|сбрось) выключение|cancel (?:the )?shutdown|tühista väljalülitamine", cancel_timers)]
+
+
+RULES[:0] = shutdown_rules()
 
 # these come first: "open 2" is not the name of a program
 RULES[:0] = [

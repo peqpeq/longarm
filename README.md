@@ -111,6 +111,7 @@ programs, sites, monitors, power mode, scenes, the state of the computer and tim
 - **Scenes** (Cinema, Game, Sleeping) switch monitors, night light, sound, volume, an app and the lock at once. Adjust them in Settings.
 - **Send to phone** (the app's quick actions, or the file manager's menu) offers files in the phone's Share tab.
 - **Find a file**: say “find file report” in the chat (no tokens), then “open 2” or “send 2 to the phone”; or search in the phone’s Exchange tab. Names are matched in your home folder, hidden folders excluded; listing and fetching from the phone need a fingerprint.
+- **Shut down later**: a timer on the phone’s Remote tab, or “shut down in 40 minutes” in the chat.
 - The desktop app stays in the tray when closed.
 - **Find device**: the bell next to the phone in the computer’s device list makes it ring, also in silent mode (switch it on in the phone's settings).
 - **Touchpad and keyboard**: the phone moves the pointer and types without showing the screen; opened with a fingerprint.

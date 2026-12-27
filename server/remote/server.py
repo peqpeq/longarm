@@ -2,7 +2,7 @@
 import base64, json, os, shutil, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import approval, chat, chats, devices, finder, i18n, limits, net, notify, outbox, pad, pairing, ring, scenes, screen, security, stream, usage
+from . import approval, chat, chats, devices, finder, i18n, limits, net, notify, offtimer, outbox, pad, pairing, ring, scenes, screen, security, stream, usage
 from .actions import BUTTONS, act
 from .config import BLOCK, PORT, me, require, settings
 from .i18n import t
@@ -107,6 +107,7 @@ class Handler(BaseHTTPRequestHandler):
         """Features the owner switched off on this computer."""
         feature = {"/screen": "screen", "/video": "screen", "/view": "screen", "/control": "input",
                    "/pad-stream": "input",
+                   "/off-in": "power",
                    "/clip": "clipboard", "/upload": "files", "/outbox": "files", "/outbox-file": "files", "/find": "files",
                    "/found": "files", "/notify": "notifications"}.get(path)
         if feature:
@@ -233,6 +234,9 @@ class Handler(BaseHTTPRequestHandler):
                 screen.clip_set(str(body.get("text", "")))
         elif path == "/act":
             act(body)
+        elif path == "/off-in":      # 0 takes the timer back
+            minutes = int(body.get("minutes", 0))
+            offtimer.start(minutes) if minutes else offtimer.cancel()
         elif path == "/scene":
             scenes.play(str(body.get("name", "")))
         elif path == "/window":

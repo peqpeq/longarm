@@ -411,7 +411,27 @@ public class Main extends Activity {
     void toggleMonitors() { command(monitorsOn[host] ? "/monitors-off" : "/monitors-on"); }
 
     /** Actions that need a yes (or a fingerprint, for unlocking). */
+    /** Shut computer h down later: asked first, like shutting down at once. */
+    void offTimer(int h, int minutes) {
+        ui.ask(L.t("Shut down «{}» in {} min?", Config.name(this, h), minutes), new String[]{L.t("Cancel"), L.t("Shut down")},
+            0xFF8E2F45, null, () -> offIn(h, minutes));
+    }
+
+    /** 0 minutes takes the timer back. */
+    void offIn(int h, int minutes) {
+        new Thread(() -> {
+            try {
+                JSONObject s = Api.json(this, h, "/off-in", new JSONObject().put("minutes", minutes), 8000);
+                runOnUiThread(() -> apply(h, s));
+            } catch (Exception e) { runOnUiThread(() -> say(Api.explain(e))); }
+        }).start();
+    }
+
     void confirm(int h, String path) {
+        if (path.startsWith("/off-in:")) {
+            offTimer(h, Integer.parseInt(path.substring(path.indexOf(':') + 1)));
+            return;
+        }
         String where = "«" + Config.name(this, h) + "»";
         if (path.equals("/unlock")) {
             security.signed(h, "unlock", L.t("Unlock {}", where), "/unlock", s -> apply(h, s));

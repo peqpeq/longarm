@@ -1,6 +1,7 @@
 """What the phone shows about this computer."""
 import glob, os, re, shutil, socket, time
 
+from . import offtimer
 from .audio import sinks
 from .config import SINK, SOURCE, me
 from .network import wake_info
@@ -34,6 +35,7 @@ def status():
         "id": me(),
         "wake": wake_info(),
         "usage": summary()["today"],
+        "off_in": offtimer.left(),
         "output": next((name for _, name, on in sinks() if on), ""),
         "volume": percent(speaker), "muted": "MUTED" in speaker,
         "mic": percent(mic) or 0, "mic_muted": "MUTED" in mic,
