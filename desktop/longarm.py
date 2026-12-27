@@ -12,9 +12,10 @@ from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QHBoxLayout, QPushButton, QStackedWidget, QVBoxLayout,
                              QWidget)
 
-import preferences, system
+import preferences, system, tailscale
 from overview import Chats, Models, Quick, Spending
 from phone import AddPhone
+from tailscale import TailscaleHelp
 from remote import config
 from widgets import STYLE, Weights, icon, label, page
 
@@ -88,6 +89,7 @@ class Window(QWidget):
         outer.addWidget(self.side)
         outer.addWidget(self.stack, 1)
         self.add_phone = AddPhone(self)
+        self.tailscale = TailscaleHelp(self)
         self.open(0)
         self.setMinimumSize(900, 600)
         self.resize(1040, 720)
@@ -99,6 +101,7 @@ class Window(QWidget):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.add_phone.place()
+        self.tailscale.place()
 
     def open(self, n):
         self.stack.setCurrentIndex(n)
@@ -128,6 +131,8 @@ def main():
         system.first_run()
     window = Window()
     window.show()
+    if not shot and tailscale.state() != "ready":      # nothing works without it, so say it first
+        QTimer.singleShot(400, window.tailscale.open)
     if shot:
         def capture():
             if os.environ.get("LONGARM_SHOT_DRAWER"):

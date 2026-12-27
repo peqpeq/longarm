@@ -49,7 +49,7 @@ QToolButton {{ border: 2px solid {OUTLINE}; border-radius: 22px; padding: 16px 6
                font-weight: 600; }}
 QToolButton:hover {{ border-color: {ACCENT}; background: rgba(124,77,255,24); }}
 QToolButton#primary {{ background: {ACCENT}; border-color: {ACCENT}; }}
-QLineEdit, QComboBox {{ border: 2px solid {OUTLINE}; border-radius: 16px; padding: 7px 14px; min-height: 20px; }}
+QLineEdit, QComboBox {{ background: {BG}; border: 2px solid {OUTLINE}; border-radius: 16px; padding: 7px 14px; min-height: 20px; }}
 QLineEdit:focus, QComboBox:hover {{ border-color: {ACCENT}; }}
 QComboBox::drop-down {{ border: none; width: 28px; }}
 QComboBox QAbstractItemView {{ background: {BG}; border: 1px solid {OUTLINE}; selection-background-color: {ACCENT}; outline: none; }}

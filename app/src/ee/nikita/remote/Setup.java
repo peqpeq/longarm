@@ -1,7 +1,9 @@
 package ee.nikita.remote;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.hardware.biometrics.BiometricManager.Authenticators;
 import android.hardware.biometrics.BiometricPrompt;
 import android.net.Uri;
@@ -9,16 +11,22 @@ import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.*;
 import java.net.HttpURLConnection;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.net.URL;
+import java.util.Collections;
 import org.json.JSONObject;
 
 /** Connecting a computer: its address and the code shown by the desktop app (typed or from a longarm:// link). */
 public class Setup extends Activity {
     private Ui ui;
     private EditText address, code;
-    private TextView note;
+    private TextView note, network;
+    private TextView networkButton;
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
@@ -33,6 +41,11 @@ public class Setup extends Activity {
         TextView how = ui.text("Откройте longarm на компьютере, нажмите «Добавить телефон»: отсканируйте код или введите адрес и код вручную.", 14, Ui.MUTED);
         how.setGravity(Gravity.CENTER);
         l.addView(how, ui.lp(-1, -2, 0, 0, 0, 0, 18));
+        network = ui.text("", 14, Ui.TEXT);
+        network.setGravity(Gravity.CENTER);
+        l.addView(network, ui.lp(-1, -2, 0, 0, 0, 0, 10));
+        networkButton = ui.button("", Ui.TILE, this::openTailscale);
+        l.addView(networkButton, ui.lp(-1, -2, 0, 0, 0, 0, 14));
         l.addView(ui.button("Сканировать QR-код", Ui.PICKED,
             () -> startActivityForResult(new Intent(this, Scanner.class), 1)), ui.lp(-1, -2, 0, 0, 0, 0, 18));
         address = ui.field("Адрес, например 100.101.102.103");
@@ -44,7 +57,7 @@ public class Setup extends Activity {
         code.setInputType(InputType.TYPE_CLASS_NUMBER);
         l.addView(code, ui.lp(-1, -2, 0, 0, 0, 0, 16));
         l.addView(ui.button("Подключить", Ui.TILE, this::connect), ui.lp(-1, -2, 0, 0, 0, 0, 12));
-        note = ui.text("Телефон и компьютер должны быть в одной сети Tailscale.", 13, Ui.MUTED);
+        note = ui.text("", 13, Ui.MUTED);
         note.setGravity(Gravity.CENTER);
         l.addView(note);
         ScrollView page = ui.scroll(l);
@@ -53,6 +66,50 @@ public class Setup extends Activity {
         page.setFitsSystemWindows(true);
         setContentView(page);
         fill(getIntent());
+    }
+
+    private static final String TAILSCALE = "com.tailscale.ipn";
+
+    /** Back from the store or from Tailscale: look again. */
+    @Override protected void onResume() {
+        super.onResume();
+        checkNetwork();
+    }
+
+    private boolean installed() {
+        try { getPackageManager().getPackageInfo(TAILSCALE, 0); return true; }
+        catch (PackageManager.NameNotFoundException e) { return false; }
+    }
+
+    /** True when the phone has an address in a Tailscale network, that is, Tailscale is on. */
+    private static boolean connected() {
+        try {
+            for (NetworkInterface face : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                for (InetAddress a : Collections.list(face.getInetAddresses())) {
+                    if (a instanceof Inet4Address && privateAddress(a.getHostAddress())) return true;
+                }
+            }
+        } catch (java.net.SocketException ignored) { }
+        return false;
+    }
+
+    private void checkNetwork() {
+        boolean have = installed(), on = have && connected();
+        network.setText(!have ? "Сначала установите Tailscale: по этой бесплатной сети телефон достаёт до компьютера. Потом войдите в тот же аккаунт, что и на компьютере."
+            : on ? "● Tailscale включён" : "Tailscale установлен, но не подключён. Откройте его и включите.");
+        network.setTextColor(on ? Ui.GOOD : Ui.TEXT);
+        networkButton.setText(!have ? "Установить из Google Play" : "Открыть Tailscale");
+        networkButton.setVisibility(on ? View.GONE : View.VISIBLE);
+    }
+
+    private void openTailscale() {
+        Intent app = getPackageManager().getLaunchIntentForPackage(TAILSCALE);
+        if (app != null) { startActivity(app); return; }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + TAILSCALE)));
+        } catch (ActivityNotFoundException e) {      // no store app: the same page in a browser
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + TAILSCALE)));
+        }
     }
 
     @Override protected void onNewIntent(Intent i) {

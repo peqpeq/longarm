@@ -45,7 +45,7 @@ The interface of the apps is currently in Russian.
 
 ## Install
 
-You need Tailscale switched on, on both the computer and the phone.
+You need Tailscale on both the computer and the phone. If it is missing or off, both apps say so and help to set it up.
 
 **1. Computer** (Arch, EndeavourOS and relatives)
 
