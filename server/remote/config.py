@@ -22,7 +22,7 @@ SOURCE = "@DEFAULT_AUDIO_SOURCE@"
 FEATURES = ("screen", "input", "clipboard", "files", "power", "chat", "notifications")
 AGENTS = ("claude", "codex", "ollama", "command", "none")
 TOOL_AGENTS = ("claude", "codex")      # agents that have tools of their own
-ACCESS = ("web", "read", "run")
+ACCESS = ("web", "read", "run", "danger")      # run: commands that change nothing; danger: any command
 DEFAULTS = {
     "grants": {},                    # per agent, what the owner allowed it: {"codex": {"web": True}}
     "id": socket.gethostname(),      # the phone signs requests for this id
