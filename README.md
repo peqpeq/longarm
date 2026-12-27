@@ -98,7 +98,7 @@ Computers and phones join one network with a one time code. On a computer press 
 
 ## Assistant
 
-What the direct commands do not understand goes to the assistant chosen in **Settings**: Claude Code, ChatGPT (Codex CLI, `codex login`), a local Ollama model, any command of your own, or nobody. Claude and ChatGPT start with no tools of their own; under the chosen one you can allow it to search the internet, read files, run commands that change nothing, or (a separate switch) run any command.
+What the direct commands do not understand goes to the assistant chosen in **Settings**: Claude Code, ChatGPT (Codex CLI, `codex login`), a local Ollama model, any command of your own, or nobody. Claude and ChatGPT start with no tools of their own; under the chosen one you can allow it to search the internet, read files, run commands that change nothing, or (a separate switch) run any command, each such request confirmed with a fingerprint on the phone.
 
 **Free commands.** Controlling the computer needs no model and no tokens: playback and sound, windows, desktops and
 programs, sites, monitors, power mode, scenes, the state of the computer and timers. Ask “help” in the chat for examples.

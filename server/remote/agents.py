@@ -9,17 +9,34 @@ from .i18n import t
 class Session:
     """State of one conversation, as the chat stores it."""
 
-    def __init__(self, claude_id=None, history=()):
+    def __init__(self, claude_id=None, history=(), approved=False):
         self.claude_id = claude_id
+        self.approved = approved      # the owner confirmed this one request with a fingerprint
         self.history = [list(pair) for pair in history]      # (what the user said, answer) for agents without memory
 
 
-def with_tools(system, granted):
+def allowed_now(agent, session):
+    """(what may be used for this request, whether dangerous commands wait for a confirmation)."""
+    granted = access(agent)
+    locked = granted["danger"] and not session.approved
+    if locked:
+        granted = {**granted, "danger": False}
+    return granted, locked
+
+
+LOCKED = ("\nYou CAN run any command on this computer, once the owner approves that request with a fingerprint. So when a "
+          "request needs a command that changes, creates, deletes, installs or sends something and no action above does it, "
+          "never say you cannot: run nothing yet and answer only {\"need\":[\"danger\"],\"reply\":\"what you are going to do, "
+          "with the exact commands\"}, the reply in the user's language.")
+
+
+def with_tools(system, granted, locked=False):
     """Tell the model about the tools the owner switched on."""
     abilities = {"web": "search the internet", "read": "read files of this computer",
                  "run": "run commands that change nothing and start programs",
                  "danger": "run any command and change files on this computer"}
     names = [name for key, name in abilities.items() if granted[key]]
+    system += LOCKED if locked else ""
     if not names:
         return system
     return (f"{system}\nYou also have tools of your own and may {', '.join(names)}. Use them when the actions are not "
@@ -37,14 +54,14 @@ ORDINARY = ("ls", "ps", "pgrep", "df", "du", "free", "uptime", "uname", "whoami"
 
 def claude(session, system, message):
     os.makedirs(CACHE_DIR, mode=0o700, exist_ok=True)
-    granted = access("claude")
+    granted, locked = allowed_now("claude", session)
     tools = ",".join(dict.fromkeys(name for key, names in CLAUDE_TOOLS.items() if granted[key] for name in names.split(",")))
     model = models.chosen("claude")
     if not session.claude_id and session.history:      # a conversation started over: tell it what was said
         past = "".join(f"User: {asked}\nYou: {answered}\n" for asked, answered in session.history[-4:])
         message = f"[earlier in this chat]\n{past}[now]\n{message}"
     args = [CLAUDE, "-p", "--model", model, "--tools", tools, "--strict-mcp-config",
-            "--setting-sources", "", "--output-format", "json", "--system-prompt", with_tools(system, granted)]
+            "--setting-sources", "", "--output-format", "json", "--system-prompt", with_tools(system, granted, locked)]
     if tools:      # nobody is there to answer a permission question: the switches were the answer
         allowed = tools.split(",")
         if granted["run"] and not granted["danger"]:
@@ -71,7 +88,7 @@ def codex(session, system, message):
     os.makedirs(CACHE_DIR, mode=0o700, exist_ok=True)
     past = "".join(f"User: {asked}\nYou: {answered}\n" for asked, answered in session.history[-4:])
     # without grants it only answers: no tools, nothing written or remembered, and none of the context Codex adds
-    granted = access("codex")
+    granted, locked = allowed_now("codex", session)
     # Codex has no list of commands: without "danger" its sandbox lets commands read but not write or reach the network
     sandbox = "danger-full-access" if granted["danger"] else "read-only"
     args = [CODEX, "exec", "--json", "--skip-git-repo-check", "--ephemeral", "--sandbox", sandbox,
@@ -92,7 +109,7 @@ def codex(session, system, message):
     # our instructions replace the programming ones Codex would send, which halves the tokens
     instructions = CACHE_DIR + "/codex-instructions.md"
     with open(instructions, "w") as f:
-        f.write(with_tools(system, granted))
+        f.write(with_tools(system, granted, locked))
     args += ["-c", f"model_instructions_file={json.dumps(instructions)}", "-"]
     r = subprocess.run(args, input=past + message, cwd=CACHE_DIR, capture_output=True, text=True,
                        timeout=110)

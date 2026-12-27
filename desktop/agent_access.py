@@ -6,15 +6,15 @@ from remote.i18n import t
 from widgets import Switch, clear, label
 
 NAMES = {"web": "Search the internet", "read": "Read files", "run": "Ordinary commands (change nothing)",
-         "danger": "Dangerous commands (any)"}
+         "danger": "Dangerous commands (with a fingerprint)"}
 # asked before these are switched on
 WARNINGS = {
     "read": "The assistant will be able to read any file of your user, keys and passwords in them included, "
             "and what it reads goes to its provider. Allow?",
     "run": "The assistant will run commands that change nothing on its own: look at processes, disks and packages, "
            "start programs. It sees what they print. Allow?",
-    "danger": "The assistant will run any command as your user without asking each time: it can delete or send files. "
-              "A request from the phone, or text hidden in a window title or a web page, can steer it. Allow?",
+    "danger": "The assistant will be able to run any command, but only after you confirm each such request on the phone "
+              "with a fingerprint or password. Read what it is going to do before confirming. Allow?",
 }
 
 

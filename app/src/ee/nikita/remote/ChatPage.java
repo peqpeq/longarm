@@ -125,6 +125,7 @@ final class ChatPage extends Page {
         if (r == null) return;
         shown = "";
         load();
+        if (here && !r.optString("approve").isEmpty()) askToRun(r.optString("approve"), r.optString("chat", asked), reply);
         String shot = r.optString("screen");
         if (app.page != Main.SCREEN && Config.indexOf(app, shot) >= 0) screenshot(Config.indexOf(app, shot));
         JSONArray confirm = r.optJSONArray("confirm");
@@ -134,6 +135,27 @@ final class ChatPage extends Page {
             int h = Config.indexOf(app, step.optString("target"));
             if (!app.locked && h >= 0) app.confirm(h, "/" + step.optString("action"));
         }
+    }
+
+    /** Dangerous commands: shown first, then a fingerprint, then the computer carries the request out. */
+    private void askToRun(String id, String chat, String what) {
+        ui.ask(what, new String[]{L.t("Cancel"), L.t("Confirm")}, Ui.ACCENT, null,
+            () -> app.security.signed(0, "danger", L.t("Run dangerous commands"), "/approve?id=" + id, ok -> run(id, chat)));
+    }
+
+    private void run(String id, String chat) {
+        if (waiting.containsKey(chat)) return;
+        waiting.put(chat, L.t("Confirmed"));
+        final TextView wait = bubble(L.t("thinking…"), false);
+        new Thread(() -> {
+            JSONObject got = null;
+            String error = null;
+            try { got = brain("/ask", new JSONObject().put("approved", id), 130000); }
+            catch (Exception e) { error = Api.explain(e); }
+            final JSONObject reply = got;
+            final String failed = error;
+            app.runOnUiThread(() -> answer(chat, wait, reply, failed));
+        }).start();
     }
 
     private static String withTokens(String text, int tokens) {

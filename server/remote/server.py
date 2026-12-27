@@ -2,7 +2,7 @@
 import base64, json, os, shutil, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import chat, chats, devices, i18n, limits, net, notify, outbox, pairing, scenes, screen, security, stream, usage
+from . import approval, chat, chats, devices, i18n, limits, net, notify, outbox, pairing, scenes, screen, security, stream, usage
 from .actions import BUTTONS, act
 from .config import BLOCK, PORT, me, require, settings
 from .i18n import t
@@ -178,9 +178,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/notify":
             notify.show(body)
             return self.reply(200, {})
+        if path == "/approve":      # the fingerprint for one held request
+            approval.confirm(self.member["id"], query.get("id", ""), body)
+            return self.reply(200, {})
         if path == "/ask":
+            if body.get("approved"):
+                held = approval.take(self.member["id"], str(body["approved"]))
+                return self.reply(200, chat.ask(held["text"], held["chosen"], held["chat"], self.member["id"], True))
             return self.reply(200, chat.ask(str(body.get("text", "")), str(body.get("host") or me()),
-                                        str(body.get("chat", ""))))
+                                        str(body.get("chat", "")), self.member["id"]))
 
         # everything below changes the computer and answers with the fresh status
         if path == "/unlock":

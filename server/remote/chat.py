@@ -1,7 +1,7 @@
 """Free text commands: simple phrases run directly, the rest goes to the chosen agent."""
 import json, re, time
 
-from . import agents, cheap, chats, limits, net, quick, usage
+from . import agents, approval, cheap, chats, limits, net, quick, usage
 from .quick import ALIASES
 from .actions import act
 from .audio import level, sinks
@@ -88,9 +88,9 @@ def forward(target, step):
     net.call(other["address"], "/act", step, timeout=15)
 
 
-def ask(text, chosen, ident=""):
+def ask(text, chosen, ident="", member="", approved=False):
     chat = chats.get(ident) or chats.new()
-    done = quick.run_phrase(text, other_names()) if chosen == me() else None
+    done = quick.run_phrase(text, other_names()) if chosen == me() and not approved else None
     if done:
         usage.record_quick()
         chats.add(chat["id"], text, done["reply"], note=chat["note"] + f"[already done without you for the phrase “{text[:80]}”]\n")
@@ -98,12 +98,14 @@ def ask(text, chosen, ident=""):
     require("chat")
     # a resumed Claude conversation grows with every message: start it over now and then, with the last exchanges
     stale = chat["claude_id"] and len(chat["messages"]) % 24 == 0
-    session = agents.Session(None if stale else chat["claude_id"], chat["history"])
+    session = agents.Session(None if stale else chat["claude_id"], chat["history"], approved)
     now = media()
     message = (f"[{time.strftime('%A %d.%m %H:%M')}; chosen: {chosen}; screen {'locked' if locked() else 'unlocked'}; "
                f"{level()}; playing: {(now['title'] or 'nothing')[:60]}{'' if now['playing'] else ' (paused)'}]\n"
                f"{details(wanted(text))}{chat['note']}User: {text[:2000]}")
-    answer = cheap.attempt(session, system_prompt(), message) if cheap.wanted() else None
+    if approved:
+        message = message.replace("User: ", "[the owner confirmed this request with a fingerprint: carry it out now]\nUser: ")
+    answer = cheap.attempt(session, system_prompt(), message) if cheap.wanted() and not approved else None
     local = answer is not None
     if local:
         tokens = 0
@@ -128,6 +130,12 @@ def ask(text, chosen, ident=""):
     if not m:
         return finish(answer.strip()[:1000])
     plan = json.loads(m[0])
+    if "danger" in (plan.get("need") or []):
+        if approved:
+            return finish(plan.get("reply") or t("It did not work: {}", "danger"))
+        held = approval.hold(member, text, chosen, chat["id"])
+        shown = t("This needs your fingerprint:") + "\n" + str(plan.get("reply", ""))[:600]
+        return {**finish(shown), "approve": held}
     errors, confirm, show = [], [], None
     for step in plan.get("steps", [])[:8]:
         try:
