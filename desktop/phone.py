@@ -29,7 +29,7 @@ class AddPhone(QDialog):
             column.addWidget(label(text, name))
         picture = self.qr(f"longarm://pair?a={address}&c={code}")
         if picture:
-            column.addWidget(label("Или наведите камеру телефона:", "muted"))
+            column.addWidget(label("Или нажмите на телефоне «Сканировать QR-код»:", "muted"))
             column.addWidget(picture, alignment=Qt.AlignmentFlag.AlignCenter)
         if system.apk():
             column.addWidget(button("Установить приложение по USB", self.install))

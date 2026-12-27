@@ -61,7 +61,7 @@ Open **longarm** from the application menu. The service starts by itself on the 
 
 Install the app (`longarm.apk`, or build it with `sh app/build.sh` before making the package, which then
 includes it and can install it over USB). In the desktop app press **«Добавить телефон»**, and enter the
-address and the code on the phone. That is all: no files to edit, and the app holds no secrets until connected.
+address and the code on the phone, or press the scan button there and point it at the QR code. That is all: no files to edit, and the app holds no secrets until connected.
 
 For notifications and calls, press the gear in the phone app, switch them on and allow longarm to read
 notifications.
@@ -113,3 +113,4 @@ through adding my phone. Ask me before every command that needs sudo, and do not
 
 [MIT](LICENSE). The apps use the [Space Grotesk](https://github.com/floriankarsten/space-grotesk) ([license](app/OFL-SpaceGrotesk.txt))
 and [Onest](https://github.com/googlefonts/onest) ([license](app/OFL-Onest.txt)) typefaces.
+QR codes are read with [ZXing](https://github.com/zxing/zxing) ([Apache 2.0](app/libs/LICENSE-zxing.txt)).

@@ -1,11 +1,11 @@
 # Build from a clone of the repository:  cd packaging/arch && makepkg -si
 pkgname=longarm
 pkgver=16.0
-pkgrel=3
+pkgrel=4
 pkgdesc="Control your Linux PC from an Android phone"
 arch=(any)
 url="https://github.com/peqpeq/longarm"
-license=(MIT)
+license=(MIT Apache-2.0 OFL-1.1)
 depends=(python python-pyqt6 qt6-svg python-gobject gstreamer gst-plugins-base-libs gst-plugins-bad gst-plugin-pipewire
          ffmpeg openssl tailscale libnotify wireplumber pipewire-pulse kscreen spectacle qrencode)
 optdepends=('android-tools: install the phone app over USB'
@@ -44,5 +44,6 @@ Categories=Utility;RemoteAccess;Network;
 ENTRY
     install -Dm644 "$root/art/icon.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/longarm.svg"
     install -Dm644 "$root/LICENSE" "$pkgdir/usr/share/licenses/longarm/LICENSE"
+    install -m644 "$root/app/libs/LICENSE-zxing.txt" "$pkgdir/usr/share/licenses/longarm/"
     install -m644 "$root/app/OFL-SpaceGrotesk.txt" "$root/app/OFL-Onest.txt" "$pkgdir/usr/share/licenses/longarm/"
 }

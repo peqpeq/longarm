@@ -30,9 +30,11 @@ public class Setup extends Activity {
         logo.setImageResource(R.drawable.logo);
         l.addView(logo, ui.lp(150, 103, 0, 0, 0, 0, 16));
         l.addView(ui.wordmark(), ui.lp(-1, 48, 0, 0, 0, 0, 24));
-        TextView how = ui.text("Откройте longarm на компьютере, нажмите «Добавить телефон» и введите то, что он покажет.", 14, Ui.MUTED);
+        TextView how = ui.text("Откройте longarm на компьютере, нажмите «Добавить телефон»: отсканируйте код или введите адрес и код вручную.", 14, Ui.MUTED);
         how.setGravity(Gravity.CENTER);
         l.addView(how, ui.lp(-1, -2, 0, 0, 0, 0, 18));
+        l.addView(ui.button("Сканировать QR-код", Ui.PICKED,
+            () -> startActivityForResult(new Intent(this, Scanner.class), 1)), ui.lp(-1, -2, 0, 0, 0, 0, 18));
         address = ui.field("Адрес, например 100.101.102.103");
         address.setSingleLine(true);
         address.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
@@ -41,7 +43,7 @@ public class Setup extends Activity {
         code.setSingleLine(true);
         code.setInputType(InputType.TYPE_CLASS_NUMBER);
         l.addView(code, ui.lp(-1, -2, 0, 0, 0, 0, 16));
-        l.addView(ui.button("Подключить", Ui.PICKED, this::connect), ui.lp(-1, -2, 0, 0, 0, 0, 12));
+        l.addView(ui.button("Подключить", Ui.TILE, this::connect), ui.lp(-1, -2, 0, 0, 0, 0, 12));
         note = ui.text("Телефон и компьютер должны быть в одной сети Tailscale.", 13, Ui.MUTED);
         note.setGravity(Gravity.CENTER);
         l.addView(note);
@@ -56,6 +58,13 @@ public class Setup extends Activity {
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         fill(i);
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        if (result == RESULT_OK && data != null) {
+            fill(data);
+            note.setText("Код прочитан: проверьте адрес и нажмите «Подключить»");
+        }
     }
 
     /** A link only fills the fields: connecting always takes a press of the button. */
