@@ -63,7 +63,7 @@ class Sidebar(QWidget):
 
     def refresh(self):
         active = system.active()
-        phone = ("телефон отключён" if system.blocked()
+        phone = ("доступ закрыт" if system.blocked()
                  else "телефон привязан" if Path(config.PHONE_KEY).exists() else "телефон не привязан")
         self.state.setText(("● Служба работает" if active else "○ Служба остановлена") + "\n" + phone)
 

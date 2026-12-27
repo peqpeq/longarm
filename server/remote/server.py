@@ -58,7 +58,7 @@ class Handler(BaseHTTPRequestHandler):
         if not hmac.compare_digest(self.headers.get("Authorization", "").encode(), f"Bearer {self.secret}".encode()):
             return self.reply(403, {"error": "forbidden"})
         if os.path.exists(BLOCK):
-            return self.reply(423, {"error": "доступ заблокирован на компьютере"})
+            return self.reply(423, {"error": "доступ закрыт на этом компьютере"})
         try:
             url = urllib.parse.urlsplit(self.path)
             method(url.path, {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()})

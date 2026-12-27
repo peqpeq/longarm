@@ -394,7 +394,7 @@ public class Main extends Activity {
         String about;
         if (s == null) {
             String left = p.getString("left-" + Config.get(this, h).id, "");
-            about = blocked ? "отключён на компе" : left.isEmpty() ? "не в сети" : left;
+            about = blocked ? "доступ закрыт" : left.isEmpty() ? "не в сети" : left;
         } else {
             if (p.contains("left-" + Config.get(this, h).id)) p.edit().remove("left-" + Config.get(this, h).id).apply();
             isLocked[h] = s.optBoolean("locked");

@@ -36,7 +36,7 @@ class Quick(Section):
         self.power.setIcon(icon("stop" if active else "start"))
         self.power.setText("Остановить" if active else "Запустить")
         self.block.setIcon(icon("on" if blocked else "shut"))
-        self.block.setText("Подключить телефон" if blocked else "Отключить телефон")
+        self.block.setText("Открыть доступ" if blocked else "Закрыть доступ")
         name = "primary" if blocked else ""
         if name != self.block.objectName():       # restyle only on a change: polishing resets the font weight
             self.block.setObjectName(name)
