@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QMessageBox, QVBoxLayout
 
 from remote import config
 from widgets import Section, clear
+from remote.i18n import t
 
 
 def ask(address, secret):
@@ -18,16 +19,16 @@ class Card(Section):
     """One computer in the list."""
 
     def __init__(self, owner, index, computer):
-        super().__init__(computer.get("name") or "Новый компьютер")
+        super().__init__(computer.get("name") or t("New computer"))
         self.index = index
-        self.field("Название", computer.get("name", ""), lambda v: self.set("name", v))
-        self.field("Адрес в Tailscale", computer.get("address", ""), lambda v: self.set("address", v), "100.x.y.z")
-        self.ident = self.field("Идентификатор (как у него самого)", computer.get("id", ""),
-                                lambda v: self.set("id", v), "заполнится сам")
-        self.mac = self.field("MAC, чтобы будить его", computer.get("mac", ""), lambda v: self.set("mac", v),
-                              "заполнится сам")
-        self.field("Его токен, если отличается от здешнего", computer.get("token", ""), lambda v: self.set("token", v))
-        self.buttons(("Спросить у компьютера", self.detect), ("Убрать", lambda: owner.remove(index)))
+        self.field(t("Name"), computer.get("name", ""), lambda v: self.set("name", v))
+        self.field(t("Tailscale address"), computer.get("address", ""), lambda v: self.set("address", v), "100.x.y.z")
+        self.ident = self.field(t("Identifier (the one it uses itself)"), computer.get("id", ""),
+                                lambda v: self.set("id", v), t("filled in automatically"))
+        self.mac = self.field(t("MAC, to wake it"), computer.get("mac", ""), lambda v: self.set("mac", v),
+                              t("filled in automatically"))
+        self.field(t("Its token, if not the same as here"), computer.get("token", ""), lambda v: self.set("token", v))
+        self.buttons((t("Ask the computer"), self.detect), (t("Remove"), lambda: owner.remove(index)))
 
     def set(self, key, value):
         values = config.settings()
@@ -39,7 +40,7 @@ class Card(Section):
         try:
             status = ask(computer.get("address", ""), computer.get("token") or Path(config.TOKEN_FILE).read_text().strip())
         except (OSError, ValueError) as e:
-            return QMessageBox.warning(self, "longarm", f"Не отвечает: {e}")
+            return QMessageBox.warning(self, "longarm", t("No answer: {}", e))
         for key, field, value in (("id", self.ident, status.get("id")), ("mac", self.mac, (status.get("wake") or {}).get("mac"))):
             if value:
                 field.setText(value)
@@ -48,15 +49,15 @@ class Card(Section):
 
 class Computers(Section):
     def __init__(self):
-        super().__init__("Компьютеры")
+        super().__init__(t("Computers"))
         values = config.settings()
-        self.field("Название этого компьютера", values["name"], lambda v: self.rename("name", v))
-        self.field("Его идентификатор (после смены подключите телефон заново)", values["id"],
+        self.field(t("Name of this computer"), values["name"], lambda v: self.rename("name", v))
+        self.field(t("Its identifier (pair the phone again after changing it)"), values["id"],
                    lambda v: self.rename("id", v))
         self.cards = QVBoxLayout()
         self.column.addLayout(self.cards)
-        self.buttons(("Добавить компьютер", self.add_computer))
-        self.label("После изменений нажмите «Добавить телефон», чтобы он получил новый список.", "muted")
+        self.buttons((t("Add a computer"), self.add_computer))
+        self.label(t("After changes press “Add a phone” so the phone gets the new list."), "muted")
         self.show_cards()
 
     def rename(self, key, value):

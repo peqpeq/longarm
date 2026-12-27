@@ -16,8 +16,8 @@ import org.json.JSONObject;
 
 /** Free text commands, in several conversations side by side. They are kept on the computer. */
 final class ChatPage extends Page {
-    private static final String[] SUGGESTIONS = {"Выключи мониторы", "Что на экране?", "Пауза", "Включи музыку",
-        "Переключи звук", "Сверни всё", "Выключи подсветку", "Включи ночной свет", "Заблокируй комп"};
+    private static final String[] SUGGESTIONS = {"Turn off monitors", "What is on the screen?", "Pause", "Play music",
+        "Switch audio output", "Minimize all", "Turn off the backlight", "Turn on night light", "Lock the computer"};
 
     private final LinearLayout root, sessions, messages;
     private final ScrollView scroll;
@@ -39,7 +39,7 @@ final class ChatPage extends Page {
         root.addView(tabs);
         paintSessions();
 
-        spent = ui.text("Напишите или скажите", 12, Ui.MUTED);
+        spent = ui.text(L.t("Type or say"), 12, Ui.MUTED);
         spent.setOnClickListener(x -> usageDetails());
         root.addView(spent, ui.lp(-1, -2, 0, 6, 6, 0, 0));
 
@@ -48,7 +48,8 @@ final class ChatPage extends Page {
         root.addView(scroll, ui.lp(-1, 0, 1, 0, 4, 0, 6));
 
         LinearLayout chips = ui.line();
-        for (String q : SUGGESTIONS) {
+        for (String suggestion : SUGGESTIONS) {
+            String q = L.t(suggestion);
             TextView chip = ui.button(q, Ui.TILE, () -> dictated(q));
             chip.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
             chips.addView(chip, ui.lp(-2, -2, 0, 0, 0, 6, 0));
@@ -59,14 +60,14 @@ final class ChatPage extends Page {
         root.addView(strip, ui.lp(-1, -2, 0, 0, 0, 0, 8));
 
         LinearLayout bar = ui.line();
-        input = ui.field("Сообщение");
+        input = ui.field(L.t("Message"));
         input.setMaxLines(4);
         input.setRawInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setImeOptions(EditorInfo.IME_ACTION_SEND);
         input.setOnEditorActionListener((v, a, e) -> { send(); return true; });
         bar.addView(input, ui.lp(0, -2, 1, 0, 0, 6, 0));
-        bar.addView(ui.tile(R.drawable.ic_mic, Ui.TILE, "Голос", app::listen), ui.lp(48, 48, 0, 0, 0, 6, 0));
-        bar.addView(ui.tile(R.drawable.ic_send, Ui.ACCENT, "Отправить", this::send), ui.lp(48, 48, 0, 0, 0, 0, 0));
+        bar.addView(ui.tile(R.drawable.ic_mic, Ui.TILE, L.t("Voice"), app::listen), ui.lp(48, 48, 0, 0, 0, 6, 0));
+        bar.addView(ui.tile(R.drawable.ic_send, Ui.ACCENT, L.t("Send"), this::send), ui.lp(48, 48, 0, 0, 0, 0, 0));
         root.addView(bar);
     }
 
@@ -92,7 +93,7 @@ final class ChatPage extends Page {
         if (q.isEmpty() || waiting.containsKey(asked)) return false;
         waiting.put(asked, q);
         bubble(q, true);
-        final TextView wait = bubble("думаю…", false);
+        final TextView wait = bubble(L.t("thinking…"), false);
         final String chosen = Config.get(app, app.host).id;
         new Thread(() -> {
             JSONObject got = null;
@@ -119,7 +120,7 @@ final class ChatPage extends Page {
             app.screen.note(reply, 8000);
             toBottom();
         } else {
-            app.say("Ответ готов в другом чате");
+            app.say(L.t("The answer is ready in another chat"));
         }
         if (r == null) return;
         shown = "";
@@ -136,7 +137,7 @@ final class ChatPage extends Page {
     }
 
     private static String withTokens(String text, int tokens) {
-        return tokens > 0 ? text + "\n\n" + number(tokens) + " токенов" : text;
+        return tokens > 0 ? text + "\n\n" + L.t("{} tokens", number(tokens)) : text;
     }
 
     // ---------- sessions ----------
@@ -189,7 +190,7 @@ final class ChatPage extends Page {
         }
         if (waiting.containsKey(id)) {
             bubble(waiting.get(id), true);
-            bubble("думаю…", false);
+            bubble(L.t("thinking…"), false);
         }
     }
 
@@ -242,7 +243,7 @@ final class ChatPage extends Page {
     }
 
     private void askToClose(JSONObject c) {
-        ui.ask("Закрыть чат «" + c.optString("title") + "»?", new String[]{"Отмена", "Закрыть"}, Ui.ACCENT, null,
+        ui.ask(L.t("Close the chat “{}”?", c.optString("title")), new String[]{L.t("Cancel"), L.t("Close")}, Ui.ACCENT, null,
             () -> close(c.optString("id")));
     }
 
@@ -270,13 +271,12 @@ final class ChatPage extends Page {
     /** Today's spending of the assistant, shown above the conversation. */
     void showUsage(JSONObject today) {
         if (today == null) return;
-        spent.setText(today.optLong("tokens") == 0 ? "Напишите или скажите"
-            : "Сегодня " + number(today.optLong("tokens")) + " токенов");
+        spent.setText(today.optLong("tokens") == 0 ? L.t("Type or say")
+            : L.t("Today {} tokens", number(today.optLong("tokens"))));
     }
 
     private static String period(String name, JSONObject p) {
-        return name + ": " + number(p.optLong("tokens")) + " токенов, запросов " + p.optInt("requests")
-            + ", бесплатных команд " + p.optInt("quick")
+        return L.t("{}: {} tokens, requests {}, free commands {}", name, number(p.optLong("tokens")), p.optInt("requests"), p.optInt("quick"))
             + String.format(java.util.Locale.US, ", ≈$%.2f", p.optDouble("cost"));
     }
 
@@ -284,9 +284,9 @@ final class ChatPage extends Page {
         new Thread(() -> {
             try {
                 JSONObject u = brain("/usage", null, 8000);
-                String text = period("Сегодня", u.getJSONObject("today")) + "\n\n" + period("За месяц", u.getJSONObject("month"))
-                    + "\n\n" + period("Всего", u.getJSONObject("total"));
-                app.runOnUiThread(() -> ui.ask(text, new String[]{"Закрыть"}, Ui.ACCENT, (Runnable) null));
+                String text = period(L.t("Today"), u.getJSONObject("today")) + "\n\n" + period(L.t("This month"), u.getJSONObject("month"))
+                    + "\n\n" + period(L.t("Total"), u.getJSONObject("total"));
+                app.runOnUiThread(() -> ui.ask(text, new String[]{L.t("Close")}, Ui.ACCENT, (Runnable) null));
             } catch (Exception e) { app.runOnUiThread(() -> app.say(Api.explain(e))); }
         }).start();
     }

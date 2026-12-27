@@ -48,7 +48,7 @@ public class Scanner extends Activity {
         View frame = new View(this);
         frame.setBackground(ui.shape(0, 24, Ui.ACCENT));
         root.addView(frame, new FrameLayout.LayoutParams(width * 3 / 4, width * 3 / 4, Gravity.CENTER));
-        TextView hint = ui.text("Наведите на код в окне «Добавить телефон» на компьютере", 15, Ui.TEXT);
+        TextView hint = ui.text(L.t("Point at the code in “Add a phone” on the computer"), 15, Ui.TEXT);
         hint.setGravity(Gravity.CENTER);
         hint.setBackground(ui.shape(Ui.PANEL, 18, 0));
         hint.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
@@ -63,7 +63,7 @@ public class Scanner extends Activity {
 
     @Override public void onRequestPermissionsResult(int request, String[] names, int[] results) {
         if (results.length > 0 && results[0] != PackageManager.PERMISSION_GRANTED) {
-            Toast.makeText(this, "Без камеры код не прочитать: введите адрес и код вручную", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, L.t("The code cannot be read without the camera: type the address and code"), Toast.LENGTH_LONG).show();
             finish();
         }       // when granted, onResume starts the camera
     }
@@ -100,13 +100,13 @@ public class Scanner extends Activity {
                 Integer facing = manager.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING);
                 if (facing != null && facing == CameraCharacteristics.LENS_FACING_BACK) { back = id; break; }
             }
-            if (back == null) throw new IllegalStateException("нет задней камеры");
+            if (back == null) throw new IllegalStateException(L.t("there is no rear camera"));
             frames = ImageReader.newInstance(WIDTH, HEIGHT, ImageFormat.YUV_420_888, 2);
             frames.setOnImageAvailableListener(this::look, handler);
             manager.openCamera(back, new CameraDevice.StateCallback() {
                 @Override public void onOpened(CameraDevice device) { camera = device; start(); }
                 @Override public void onDisconnected(CameraDevice device) { device.close(); }
-                @Override public void onError(CameraDevice device, int error) { device.close(); fail("ошибка " + error); }
+                @Override public void onError(CameraDevice device, int error) { device.close(); fail(L.t("error {}", error)); }
             }, handler);
         } catch (Exception e) { fail(e.getMessage()); }
     }
@@ -127,7 +127,7 @@ public class Scanner extends Activity {
                         try { session.setRepeatingRequest(request.build(), null, handler); }
                         catch (Exception e) { fail(e.getMessage()); }
                     }
-                    @Override public void onConfigureFailed(CameraCaptureSession session) { fail("камера не настроилась"); }
+                    @Override public void onConfigureFailed(CameraCaptureSession session) { fail(L.t("the camera could not be set up")); }
                 }));
         } catch (Exception e) { fail(e.getMessage()); }
     }
@@ -156,7 +156,7 @@ public class Scanner extends Activity {
 
     private void fail(String why) {
         runOnUiThread(() -> {
-            Toast.makeText(this, "Камера недоступна: " + why, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, L.t("The camera is unavailable: {}", why), Toast.LENGTH_LONG).show();
             finish();
         });
     }

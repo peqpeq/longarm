@@ -3,6 +3,7 @@ import json, subprocess, sys, tempfile, threading
 
 from .config import HERE
 from .shell import run
+from .i18n import t
 
 CLIP = HERE + "/clip.py"
 SHOT_LOCK = threading.Lock()
@@ -35,7 +36,7 @@ def screen(monitor):
 
 def clip_get():
     r = subprocess.run([sys.executable, CLIP, "get"], capture_output=True, timeout=15)
-    if r.returncode: raise ValueError(r.stderr.decode(errors="replace").strip()[-200:] or "буфер не читается")
+    if r.returncode: raise ValueError(r.stderr.decode(errors="replace").strip()[-200:] or t("the clipboard cannot be read"))
     return json.loads(r.stdout)
 
 def clip_set(data, mime="text"):
@@ -43,7 +44,7 @@ def clip_set(data, mime="text"):
     p = subprocess.Popen(["systemd-run", "--user", "--collect", "--quiet", "--pipe", sys.executable, CLIP, "set", mime],
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     p.stdin.write(data.encode() if isinstance(data, str) else data); p.stdin.close()
-    if p.stdout.readline().strip() != b"ok": raise ValueError("буфер не записался")
+    if p.stdout.readline().strip() != b"ok": raise ValueError(t("the clipboard was not written"))
     threading.Thread(target=p.wait, daemon=True).start()
 
 def clip_set_image(data):

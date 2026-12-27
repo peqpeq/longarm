@@ -2,9 +2,10 @@
 import os, re, subprocess, time
 
 from .shell import run
+from .i18n import t
 
 def monitors(state):
-    if state not in ("on", "off"): raise ValueError("on или off")
+    if state not in ("on", "off"): raise ValueError(t("on or off"))
     run("kscreen-doctor", "--dpms", state)
     time.sleep(0.5)
 
@@ -54,13 +55,13 @@ def lit():
     except OSError: return True
 
 def rgb(state):
-    if state not in ("on", "off", "toggle"): raise ValueError("on или off")
+    if state not in ("on", "off", "toggle"): raise ValueError(t("on or off"))
     subprocess.run([os.path.expanduser("~/.local/bin/rgb-light"), state], capture_output=True, timeout=90)
 
 def brightness(value):
     """Brightness of the monitors that answer over DDC."""
     value = str(max(0, min(int(float(value)), 100)))
     found = re.findall(r"^Display (\d+)", subprocess.run(["ddcutil", "detect"], capture_output=True, text=True, timeout=30).stdout, re.M)
-    if not found: raise ValueError("мониторы не поддерживают управление яркостью")
+    if not found: raise ValueError(t("the monitors do not support brightness control"))
     for n in found:
         subprocess.run(["ddcutil", "-d", n, "setvcp", "10", value], timeout=20, check=True, capture_output=True)

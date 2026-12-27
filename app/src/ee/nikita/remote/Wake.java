@@ -21,8 +21,8 @@ final class Wake {
                 } catch (Exception ignored) { }
             }
             final boolean done = sent;
-            app.runOnUiThread(() -> app.say(done ? "Сигнал отправлен, подождите полминуты"
-                : "Не получилось: включите Wi-Fi дома, по мобильной сети сигнал не доходит"));
+            app.runOnUiThread(() -> app.say(done ? L.t("Signal sent, wait half a minute")
+                : L.t("It did not work: switch on Wi-Fi at home, the signal does not travel over mobile data")));
         }).start();
     }
 

@@ -28,7 +28,7 @@ class Wayland:
         """Next event as (object, opcode, payload)."""
         while len(self.buf) < 8 or len(self.buf) < struct.unpack_from("=I", self.buf, 4)[0] >> 16:
             data, anc, _, _ = self.sock.recvmsg(4096, socket.CMSG_SPACE(64))
-            if not data: sys.exit("Wayland закрыл соединение")
+            if not data: sys.exit("Wayland closed the connection")
             for level, kind, raw in anc:
                 if level == socket.SOL_SOCKET and kind == socket.SCM_RIGHTS:
                     self.fds += array.array("i", raw[:len(raw) // 4 * 4])
@@ -59,7 +59,7 @@ def connect():
             iface, at = unstring(p, 4)
             found[iface] = struct.unpack_from("=I", p)[0]
     manager = next((i for i in ("ext_data_control_manager_v1", "zwlr_data_control_manager_v1") if i in found), None)
-    if not manager or "wl_seat" not in found: sys.exit("композитор не даёт доступ к буферу")
+    if not manager or "wl_seat" not in found: sys.exit("the compositor gives no access to the clipboard")
     ids = []
     for iface in ("wl_seat", manager):
         ids.append(w.new())

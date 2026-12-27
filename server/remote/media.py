@@ -4,6 +4,7 @@ import json, os, re, socket, subprocess, time, urllib.parse, urllib.request
 from . import usage
 from .config import CACHE_DIR, CLAUDE, settings
 from .shell import run, spawn
+from .i18n import t
 
 PLAYER = ("/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player")
 SPOTIFY = "org.mpris.MediaPlayer2.spotify"
@@ -45,8 +46,8 @@ def media():
     title = mpv("get_property", "media-title")
     if title:
         paused = mpv("get_property", "pause") or {}
-        name = title.get("data") or "видео"
-        return {"title": name, "track": name, "artist": "видео", "art": "", "music_volume": None, "playing": not paused.get("data")}
+        name = title.get("data") or t("video")
+        return {"title": name, "track": name, "artist": t("video"), "art": "", "music_volume": None, "playing": not paused.get("data")}
     p = mpris()
     if not p:
         return {"title": "", "track": "", "artist": "", "art": "", "music_volume": None, "playing": False}
@@ -70,7 +71,7 @@ def art():
         with open(urllib.parse.unquote(url[7:]), "rb") as f: return f.read(4 << 20)
     if url.startswith("https://"):
         return urllib.request.urlopen(url, timeout=10).read(4 << 20)
-    raise ValueError("нет обложки")
+    raise ValueError(t("there is no cover"))
 
 def music_volume(value):
     v = max(0, min(int(float(value)), 100)) / 100
@@ -95,18 +96,18 @@ def search(query, n):
 
 def youtube(query, n):
     out = subprocess.run(["yt-dlp", "--flat-playlist", "--print", "url", f"ytsearch{n}:{query}"], capture_output=True, text=True, timeout=60).stdout.split()
-    if not out: raise ValueError("ничего не нашлось")
+    if not out: raise ValueError(t("nothing was found"))
     return out[-1]
 
 def spotify_find(query):
     """Track, artist or playlist link. Only the address is taken from the model, and Spotify verifies it."""
     if settings()["agent"] != "claude":
-        raise ValueError("поиск в Spotify по названию работает только с агентом Claude")
+        raise ValueError(t("searching Spotify by name works only with the Claude agent"))
     os.makedirs(CACHE_DIR, mode=0o700, exist_ok=True)
     r = subprocess.run([CLAUDE, "-p", "--model", "haiku", "--tools", "WebSearch",
                         "--allowedTools", "WebSearch", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--output-format", "json",
-                        "--system-prompt", "Найди через поиск страницу open.spotify.com (track, artist, album или playlist) "
-                        "по запросу. Ответь только одним адресом из результатов поиска, без пояснений."],
+                        "--system-prompt", "Search for the open.spotify.com page (track, artist, album or playlist) "
+                 "that matches the request. Answer with one address from the search results and nothing else."],
                        input=query[:200], cwd=CACHE_DIR, capture_output=True, text=True, timeout=60)
     out = json.loads(r.stdout or "{}")
     usage.record_claude(out, "haiku")
@@ -117,7 +118,7 @@ def spotify_find(query):
             return f"spotify:{kind}:{key}", json.load(info).get("title", "")
         except OSError:
             continue
-    raise ValueError("не нашёл это в Spotify")
+    raise ValueError(t("not found in Spotify"))
 
 def spotify(query):
     found = spotify_find(query) if query else None
@@ -127,7 +128,7 @@ def spotify(query):
         for _ in range(30):
             time.sleep(1)
             if SPOTIFY in players(): break
-        else: raise ValueError("Spotify не запустился")
+        else: raise ValueError(t("Spotify did not start"))
         time.sleep(3)
     for p in players():
         if p != SPOTIFY and playing(p): run("busctl", "--user", "call", p, *PLAYER, "Pause")

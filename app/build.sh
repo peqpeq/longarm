@@ -3,7 +3,8 @@ set -e; cd "$(dirname "$0")"
 T=$HOME/Android/Sdk/build-tools/34.0.0; J=$HOME/Android/Sdk/platforms/android-34/android.jar
 rm -rf build; mkdir -p build/gen build/cls
 $T/aapt2 compile --dir res -o build/res.zip
-$T/aapt2 link -I $J --manifest AndroidManifest.xml --java build/gen -o build/unsigned.apk build/res.zip
+mkdir -p build/assets/lang; cp ../lang/*.json build/assets/lang/
+$T/aapt2 link -I $J --manifest AndroidManifest.xml --java build/gen -A build/assets -o build/unsigned.apk build/res.zip
 ZXING=libs/zxing-core-3.5.3.jar
 javac -nowarn -parameters --release 11 -classpath $J:$ZXING -d build/cls $(find src build/gen -name '*.java')
 $T/d8 --lib $J --min-api 30 --output build $(find build/cls -name '*.class') $ZXING

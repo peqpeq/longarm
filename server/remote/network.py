@@ -3,6 +3,7 @@ import json, os, re, socket
 
 from .config import computer
 from .shell import run
+from .i18n import t
 
 
 def wake_info():
@@ -22,7 +23,7 @@ def wake(host):
     other = computer(host) or {}
     mac = other.get("mac", "").replace("-", ":").strip()
     if not re.fullmatch(r"([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}", mac):
-        raise ValueError("не знаю сетевой адрес этого компьютера")
+        raise ValueError(t("the network address of this computer is unknown"))
     packet = b"\xff" * 6 + bytes.fromhex(mac.replace(":", "")) * 16
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)

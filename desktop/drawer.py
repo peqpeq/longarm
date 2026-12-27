@@ -4,6 +4,7 @@ from PyQt6.QtGui import QColor, QPainter
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from widgets import button, clear, label
+from remote.i18n import t
 
 WIDTH = 390
 
@@ -38,7 +39,7 @@ class Drawer(QWidget):
     def open(self):
         clear(self.column)
         head = QHBoxLayout()
-        head.addWidget(label(self.title, "title"), 1)
+        head.addWidget(label(t(self.title), "title"), 1)
         head.addWidget(button("✕", self.close_panel, "close"))
         self.column.addLayout(head)
         self.fill()

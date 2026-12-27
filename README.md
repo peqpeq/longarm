@@ -21,6 +21,10 @@ The phone and the computer talk only over your own [Tailscale](https://tailscale
 
 The interface of the apps is currently in Russian.
 
+## Languages
+
+English, Russian and Estonian, in the desktop app, the phone app, the widget and the answers of the service. Both apps follow the system language; change it in **Settings** on the computer or behind the gear on the phone. A translation is one file in `lang/`.
+
 ## Desktop app
 
 <img src="docs/desktop.png" alt="statistics view" width="360"> <img src="docs/settings.png" alt="settings view" width="360">

@@ -38,7 +38,7 @@ final class VideoStream {
         try {
             if (u.getResponseCode() != 200) Api.read(u);
             DataInputStream in = new DataInputStream(new BufferedInputStream(u.getInputStream(), 1 << 16));
-            if (in.readInt() != 0x48323634) throw new IOException("трансляция: непонятный ответ");
+            if (in.readInt() != 0x48323634) throw new IOException(L.t("stream:") + " " + L.t("unexpected answer"));
             int width = in.readUnsignedShort(), height = in.readUnsignedShort();
             if (viewer.sound()) Api.json(app, h, "/video-ctl", new JSONObject().put("sound", 1), 5000);
             while (!target.isAvailable() && viewer.wanted()) SystemClock.sleep(30);
@@ -67,7 +67,7 @@ final class VideoStream {
             int length = in.readInt();
             boolean isAudio = length < 0;
             length &= 0x7FFFFFFF;
-            if (length <= 0 || length > 2 << 20) throw new IOException("трансляция: сбой потока");
+            if (length <= 0 || length > 2 << 20) throw new IOException(L.t("stream:") + " " + L.t("broken data"));
             if (frame.length < length) frame = new byte[length];
             in.readFully(frame, 0, length);
             if (isAudio) {

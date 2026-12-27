@@ -3,6 +3,7 @@ import glob, json, os, re, subprocess, sys, tempfile, threading, time
 
 from .config import HERE
 from .shell import run
+from .i18n import t
 
 KWIN_LOCK = threading.Lock()
 ICONS = {}
@@ -55,7 +56,7 @@ def window(wid, op):
     ops = {"focus": "workspace.activeWindow = w", "close": "w.closeWindow()", "minimize": "w.minimized = true",
            "maximize": "w.setMaximize(true, true)", "move": "workspace.activeWindow = w; workspace.slotWindowToNextScreen()"}
     if not re.fullmatch(r"\{[0-9a-f-]{36}\}", wid) or op not in ops:
-        raise ValueError("нет такого окна")
+        raise ValueError(t("there is no such window"))
     do = ops[op]
     kwin(f'for (const w of workspace.windowList()) if (String(w.internalId) === "{wid}") {{ {do}; }}')
 

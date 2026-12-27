@@ -6,20 +6,21 @@ import system
 from calendar_view import Calendar
 from remote import chats, usage
 from widgets import Section, button, clear, icon, label, spaced, tile
+from remote.i18n import t
 
-MONTH_OF = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября",
-            "ноября", "декабря"]
+MONTH_OF = ["{} January {}", "{} February {}", "{} March {}", "{} April {}", "{} May {}", "{} June {}",
+            "{} July {}", "{} August {}", "{} September {}", "{} October {}", "{} November {}", "{} December {}"]
 
 
 class Quick(Section):
     def __init__(self):
-        super().__init__("Быстрые действия")
+        super().__init__(t("Quick actions"))
         self.phone = tile(lambda: self.window().add_phone.open())
         self.block = tile(self.toggle_block)
         self.power = tile(self.toggle_service)
         self.restart = tile(lambda: self.act("restart"))
         self.row(self.phone, self.block, self.power, self.restart)
-        for made, name, text in ((self.phone, "add", "Добавить телефон"), (self.restart, "restart", "Перезапустить")):
+        for made, name, text in ((self.phone, "add", t("Add a phone")), (self.restart, "restart", t("Restart"))):
             made.setIcon(icon(name))
             made.setText(text)
 
@@ -37,9 +38,9 @@ class Quick(Section):
     def refresh(self):
         active, blocked = system.active(), system.blocked()
         self.power.setIcon(icon("stop" if active else "start"))
-        self.power.setText("Остановить" if active else "Запустить")
+        self.power.setText(t("Stop") if active else t("Start"))
         self.block.setIcon(icon("on" if blocked else "shut"))
-        self.block.setText("Открыть доступ" if blocked else "Закрыть доступ")
+        self.block.setText(t("Allow access") if blocked else t("Close access"))
         name = "primary" if blocked else ""
         if name != self.block.objectName():       # restyle only on a change: polishing resets the font weight
             self.block.setObjectName(name)
@@ -49,10 +50,10 @@ class Quick(Section):
 
 class Spending(Section):
     def __init__(self):
-        super().__init__("Токены")
+        super().__init__(t("Tokens"))
         numbers = QHBoxLayout()
         self.values = []
-        for caption, name in (("сегодня", "accent"), ("за месяц", "big"), ("всего", "big")):
+        for caption, name in ((t("today"), "accent"), (t("this month"), "big"), (t("in total"), "big")):
             cell = QVBoxLayout()
             cell.setSpacing(0)
             value = label("0", name)
@@ -89,13 +90,13 @@ class Spending(Section):
         """The day under the mouse, or the whole month on screen."""
         if self.day:
             found = self.days.get(self.day.isoformat(), {})
-            title = f"{self.day.day} {MONTH_OF[self.day.month - 1]} {self.day.year}"
+            title = t(MONTH_OF[self.day.month - 1], self.day.day, self.day.year)
         else:
             days = [d for date, d in self.days.items() if date.startswith(self.calendar.key())]
             found = {key: sum(d.get(key, 0) for d in days) for key in ("tokens", "requests", "quick", "cost")}
-            title = "За месяц"
-        self.info.setText(f"{title}: {spaced(found.get('tokens', 0))} токенов · запросов {found.get('requests', 0)}"
-                          f" · бесплатных команд {found.get('quick', 0)} · ≈${found.get('cost', 0):.2f}")
+            title = t("This month")
+        self.info.setText(t("{}: {} tokens · requests {} · free commands {} · ≈${}", title, spaced(found.get("tokens", 0)),
+                            found.get("requests", 0), found.get("quick", 0), f"{found.get('cost', 0):.2f}"))
 
     def refresh(self):
         data = usage.summary()
@@ -109,17 +110,17 @@ class Spending(Section):
 
 class Models(Section):
     def __init__(self):
-        super().__init__("По моделям")
+        super().__init__(t("By model"))
         self.list = self.add(label("", "muted"))
 
     def refresh(self):
         models = sorted(usage.summary()["models"].items(), key=lambda m: -m[1])
-        self.list.setText("\n".join(f"{name}: {spaced(tokens)}" for name, tokens in models) or "Пока пусто.")
+        self.list.setText("\n".join(f"{name}: {spaced(tokens)}" for name, tokens in models) or t("Nothing yet."))
 
 
 class Chats(Section):
     def __init__(self):
-        super().__init__("Чаты")
+        super().__init__(t("Chats"))
         self.list = QVBoxLayout()
         self.column.addLayout(self.list)
         self.shown = None
@@ -131,7 +132,7 @@ class Chats(Section):
         self.shown = listed
         clear(self.list)
         if not listed:
-            self.list.addWidget(label("Открытых чатов нет.", "muted"))
+            self.list.addWidget(label(t("No open chats."), "muted"))
         for chat in listed:
             row = QHBoxLayout()
             row.addWidget(label(chat["title"]), 1)

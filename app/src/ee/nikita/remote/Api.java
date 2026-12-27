@@ -13,6 +13,7 @@ final class Api {
         u.setConnectTimeout(3000);
         u.setReadTimeout(readMs);
         u.setRequestProperty("Authorization", "Bearer " + computer.token);
+        u.setRequestProperty("X-Language", L.language());
         return u;
     }
 
@@ -25,7 +26,7 @@ final class Api {
         boolean ok = u.getResponseCode() == 200;
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (InputStream in = ok ? u.getInputStream() : u.getErrorStream()) { copy(in, out); }
-        if (!ok) throw new IOException(new JSONObject(out.toString("UTF-8")).optString("error", "ошибка"));
+        if (!ok) throw new IOException(new JSONObject(out.toString("UTF-8")).optString("error", L.t("error")));
         return out.toByteArray();
     }
 
@@ -42,12 +43,12 @@ final class Api {
 
     static String explain(Exception e) {
         return e instanceof ConnectException || e instanceof SocketTimeoutException
-            ? "Нет связи: проверьте Tailscale и что компьютер включён" : "Ошибка: " + e.getMessage();
+            ? L.t("No connection: check Tailscale and that the computer is on") : L.t("Error: {}", e.getMessage());
     }
 
     /** A status object saying "the PC shut the phone out", or null for any other failure. */
     static JSONObject blockedState(Exception e) {
-        if (e.getMessage() == null || !e.getMessage().contains("доступ закрыт")) return null;
+        if (e.getMessage() == null || !e.getMessage().contains(L.t("access is closed on this computer"))) return null;
         try { return new JSONObject().put("blocked", true); } catch (Exception x) { return null; }
     }
 

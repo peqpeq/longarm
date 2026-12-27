@@ -6,10 +6,11 @@ from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import QWidget
 
 from widgets import ACCENT, MUTED, TEXT
+from remote.i18n import t
 
-MONTHS = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь",
-          "Ноябрь", "Декабрь"]
-WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+          "November", "December"]
+WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
 CELL, GAP, TOP, ROWS = 30, 5, 22, 6
 SHADES = (80, 135, 195, 255)      # how solid the purple is, from a quiet day to the busiest one
 
@@ -39,7 +40,7 @@ class Calendar(QWidget):
 
     def period(self):
         shown = self.month()
-        return f"{MONTHS[shown.month - 1]} {shown.year}"
+        return f"{t(MONTHS[shown.month - 1])} {shown.year}"
 
     def key(self):
         """How the dates of the shown month begin in the statistics."""
@@ -99,7 +100,7 @@ class Calendar(QWidget):
         painter.setPen(QColor(MUTED))
         width = (self.width() - 6 * GAP) / 7
         for column, name in enumerate(WEEKDAYS):
-            painter.drawText(QRectF(column * (width + GAP), 0, width, TOP - 6), Qt.AlignmentFlag.AlignCenter, name)
+            painter.drawText(QRectF(column * (width + GAP), 0, width, TOP - 6), Qt.AlignmentFlag.AlignCenter, t(name))
 
         today = datetime.date.today()
         # shades compare days of all time, so a quiet month does not look as busy as a heavy one

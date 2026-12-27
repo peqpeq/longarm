@@ -5,6 +5,7 @@ from .config import BLOCK, HERE, require
 from .screen import clip_set
 from .security import INPUT, VIEW
 from .shell import run
+from .i18n import t
 
 VIEWERS, LOCK = [], threading.Lock()
 DENIED = [0.0]      # capture was refused: do not pop up new KDE dialogs for half a minute
@@ -22,7 +23,7 @@ def serve(handler, monitor, quality, token):
     if quality not in (0, 1, 2):
         quality = 1 if relayed(handler.client_address[0]) else 2
     if time.time() - DENIED[0] < 30:
-        return handler.reply(500, {"error": "трансляция не началась: на компьютере отклонён запрос, повтор через полминуты"})
+        return handler.reply(500, {"error": t("stream: did not start, the request was declined on the computer, retrying in half a minute")})
     width, fps, kbit = QUALITY[quality]
     with LOCK:
         for old in VIEWERS:
@@ -47,7 +48,7 @@ def serve(handler, monitor, quality, token):
         if len(head) < 8:
             if process.wait(timeout=5) == 1:
                 DENIED[0] = time.time()
-            return handler.reply(500, {"error": "трансляция не началась: разрешите захват экрана на компьютере"})
+            return handler.reply(500, {"error": t("stream: did not start, allow screen capture on the computer")})
         handler.connection.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 1 << 16)    # keeps latency from piling up
         handler.send_response(200)
         handler.send_header("Content-Type", "application/octet-stream")

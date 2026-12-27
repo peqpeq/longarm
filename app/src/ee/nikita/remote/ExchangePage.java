@@ -25,15 +25,15 @@ final class ExchangePage extends Page {
     ExchangePage(Main app) {
         super(app);
         LinearLayout l = ui.column();
-        buildToComputer(ui.section(l, "На компьютер"));
-        buildFromComputer(ui.section(l, "С компьютера"));
-        LinearLayout files = ui.section(l, "Файлы");
-        files.addView(ui.button("Отправить файл или фото", Ui.TILE, () -> pick("*/*", Main.PICK_FILES)));
+        buildToComputer(ui.section(l, L.t("To the computer")));
+        buildFromComputer(ui.section(l, L.t("From the computer")));
+        LinearLayout files = ui.section(l, L.t("Files"));
+        files.addView(ui.button(L.t("Send a file or photo"), Ui.TILE, () -> pick("*/*", Main.PICK_FILES)));
 
         AppWidgetManager widgets = AppWidgetManager.getInstance(app);
         ComponentName widget = new ComponentName(app, Remote.class);
         if (widgets.getAppWidgetIds(widget).length == 0)
-            l.addView(ui.button("Добавить виджет на главный экран", Ui.TILE, () -> widgets.requestPinAppWidget(widget, null, null)));
+            l.addView(ui.button(L.t("Add the widget to the home screen"), Ui.TILE, () -> widgets.requestPinAppWidget(widget, null, null)));
         root = ui.scroll(l);
     }
 
@@ -57,21 +57,21 @@ final class ExchangePage extends Page {
     }
 
     private void buildToComputer(LinearLayout to) {
-        toPc = area("Текст или ссылка");
+        toPc = area(L.t("Text or link"));
         to.addView(toPc, ui.lp(-1, -2, 0, 0, 0, 0, 8));
         LinearLayout row = ui.line();
-        row.addView(ui.button("Вставить", Ui.TILE, this::paste), ui.lp(0, -2, 1, 0, 0, 6, 0));
-        row.addView(ui.button("Отправить в буфер", Ui.PICKED, () -> {
+        row.addView(ui.button(L.t("Paste"), Ui.TILE, this::paste), ui.lp(0, -2, 1, 0, 0, 6, 0));
+        row.addView(ui.button(L.t("Send to clipboard"), Ui.PICKED, () -> {
             String s = toPc.getText().toString();
-            if (s.isEmpty()) app.say("Поле пустое"); else sendText(s);
+            if (s.isEmpty()) app.say(L.t("The field is empty")); else sendText(s);
         }), ui.lp(0, -2, 2, 0, 0, 0, 0));
         to.addView(row);
-        to.addView(ui.button("Отправить картинку в буфер", Ui.TILE, () -> pick("image/*", Main.PICK_IMAGE)),
+        to.addView(ui.button(L.t("Send a picture to clipboard"), Ui.TILE, () -> pick("image/*", Main.PICK_IMAGE)),
             ui.lp(-1, -2, 0, 0, 8, 0, 0));
     }
 
     private void buildFromComputer(LinearLayout from) {
-        fromPc = area("Здесь появится буфер компьютера");
+        fromPc = area(L.t("The computer's clipboard will appear here"));
         from.addView(fromPc, ui.lp(-1, -2, 0, 0, 0, 0, 8));
         fromImage = new ImageView(app);
         fromImage.setAdjustViewBounds(true);
@@ -79,17 +79,17 @@ final class ExchangePage extends Page {
         fromImage.setVisibility(View.GONE);
         from.addView(fromImage, ui.lp(-1, -2, 0, 0, 0, 0, 8));
         LinearLayout row = ui.line();
-        row.addView(ui.button("Получить", Ui.PICKED, () -> app.go(h -> {
+        row.addView(ui.button(L.t("Get"), Ui.PICKED, () -> app.go(h -> {
             JSONObject got = Api.json(app, h, "/clip", null, 30000);
             app.runOnUiThread(() -> { if (h == app.host) received(got); });
         })), ui.lp(0, -2, 2, 0, 0, 6, 0));
-        row.addView(ui.button("Копировать", Ui.TILE, this::copyToPhone), ui.lp(0, -2, 1, 0, 0, 0, 0));
+        row.addView(ui.button(L.t("Copy"), Ui.TILE, this::copyToPhone), ui.lp(0, -2, 1, 0, 0, 0, 0));
         from.addView(row);
     }
 
     private void paste() {
         ClipData data = clipboard().getPrimaryClip();
-        if (data == null || data.getItemCount() == 0) { app.say("Буфер телефона пуст"); return; }
+        if (data == null || data.getItemCount() == 0) { app.say(L.t("The phone's clipboard is empty")); return; }
         Uri uri = data.getItemAt(0).getUri();
         String type = uri == null ? null : app.getContentResolver().getType(uri);
         if (type != null && type.startsWith("image/")) sendImage(uri);
@@ -99,7 +99,7 @@ final class ExchangePage extends Page {
     private void copyToPhone() {
         if (pcImage != null) { saveImage(); return; }
         clipboard().setPrimaryClip(ClipData.newPlainText("pc", fromPc.getText()));
-        app.say("Скопировано на телефон");
+        app.say(L.t("Copied to the phone"));
     }
 
     /** Something came through "Share": a file is uploaded, text goes to the clipboard. */
@@ -114,7 +114,7 @@ final class ExchangePage extends Page {
     private void sendText(String s) {
         app.go(h -> {
             Api.json(app, h, "/clip", new JSONObject().put("text", s), 5000);
-            app.runOnUiThread(() -> app.say("Текст в буфере компьютера"));
+            app.runOnUiThread(() -> app.say(L.t("The text is in the computer's clipboard")));
         });
     }
 
@@ -125,7 +125,7 @@ final class ExchangePage extends Page {
         if (pcImage != null) fromImage.setImageBitmap(BitmapFactory.decodeByteArray(pcImage, 0, pcImage.length));
         else {
             fromPc.setText(got.optString("text"));
-            if (got.optString("text").isEmpty()) app.say("Буфер компьютера пуст");
+            if (got.optString("text").isEmpty()) app.say(L.t("The computer's clipboard is empty"));
         }
     }
 
@@ -140,29 +140,29 @@ final class ExchangePage extends Page {
             Uri uri = app.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
             try (OutputStream o = app.getContentResolver().openOutputStream(uri)) { o.write(pcImage); }
             clipboard().setPrimaryClip(ClipData.newUri(app.getContentResolver(), "pc", uri));
-            app.say("Картинка в буфере и в галерее");
+            app.say(L.t("The picture is in the clipboard and the gallery"));
         } catch (Exception e) { app.say(Api.explain(e)); }
     }
 
     void sendImage(Uri uri) {
-        app.say("Отправляю картинку…");
+        app.say(L.t("Sending the picture…"));
         app.go(h -> {
             ByteArrayOutputStream all = new ByteArrayOutputStream();
             try (InputStream in = app.getContentResolver().openInputStream(uri)) {
                 byte[] buffer = new byte[1 << 16];
                 for (int n; (n = in.read(buffer)) > 0; ) {
                     all.write(buffer, 0, n);
-                    if (all.size() > 25 << 20) throw new IOException("картинка слишком большая");
+                    if (all.size() > 25 << 20) throw new IOException(L.t("the picture is too large"));
                 }
             }
             String image = Base64.encodeToString(all.toByteArray(), Base64.NO_WRAP);
             Api.json(app, h, "/clip", new JSONObject().put("image", image), 60000);
-            app.runOnUiThread(() -> app.say("Картинка в буфере компьютера"));
+            app.runOnUiThread(() -> app.say(L.t("The picture is in the computer's clipboard")));
         });
     }
 
     void upload(Uri uri) {
-        app.say("Отправляю…");
+        app.say(L.t("Sending…"));
         app.go(h -> {
             String name = "file";
             long size = -1;
@@ -173,7 +173,7 @@ final class ExchangePage extends Page {
                     if (column >= 0 && !c.isNull(column)) size = c.getLong(column);
                 }
             }
-            if (size < 0) throw new IOException("не удалось узнать размер файла");
+            if (size < 0) throw new IOException(L.t("could not tell the size of the file"));
             HttpURLConnection u = Api.open(app, h, "/upload?name=" + URLEncoder.encode(name, "UTF-8"), 120000);
             u.setRequestMethod("POST");
             u.setDoOutput(true);
@@ -183,7 +183,7 @@ final class ExchangePage extends Page {
             }
             Api.read(u);
             final String done = name;
-            app.runOnUiThread(() -> app.say(done + " лежит в Загрузки/phone"));
+            app.runOnUiThread(() -> app.say(L.t("{} is in Downloads/phone", done)));
         });
     }
 }

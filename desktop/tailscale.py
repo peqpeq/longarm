@@ -8,12 +8,13 @@ from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLineEdit
 import system
 from drawer import Drawer
 from widgets import button, label
+from remote.i18n import t
 
 PAGE = "https://tailscale.com/download/linux"
-ABOUT = {"missing": "Tailscale не установлен. Выполните в терминале по очереди:",
-         "stopped": "Служба Tailscale выключена. Без неё телефон не достанет до компьютера: включите её.",
-         "off": "Tailscale выключен. Без него телефон не достанет до компьютера: включите его.",
-         "login": "Tailscale запущен, но вы не вошли. Выполните команду и откройте ссылку, которую она покажет:"}
+ABOUT = {"missing": "Tailscale is not installed. Run these in a terminal, one by one:",
+         "stopped": "The Tailscale service is off. The phone cannot reach the computer without it: switch it on.",
+         "off": "Tailscale is off. The phone cannot reach the computer without it: switch it on.",
+         "login": "Tailscale is running but you are not signed in. Run the command and open the link it prints:"}
 
 
 def state():
@@ -55,7 +56,7 @@ def commands(found):
 
 
 class TailscaleHelp(Drawer):
-    title = "Нужен Tailscale"
+    title = "Tailscale is needed"
 
     def __init__(self, window):
         super().__init__(window)
@@ -66,17 +67,16 @@ class TailscaleHelp(Drawer):
     def fill(self):
         self.timer.start(2000)
         self.found = state()
-        self.column.addWidget(label("Это бесплатная частная сеть между вашими устройствами: по ней телефон "
-                                    "достаёт до компьютера из любого места.", "muted"))
+        self.column.addWidget(label(t("It is a free private network between your devices: the phone reaches the computer over it from anywhere."), "muted"))
         if self.found == "ready":
-            self.column.addWidget(label("● Tailscale подключён. Можно добавлять телефон."))
+            self.column.addWidget(label(t("● Tailscale is connected. You can add the phone.")))
             self.column.addStretch()
-            self.column.addWidget(button("Добавить телефон", self.go_on, "primary"))
+            self.column.addWidget(button(t("Add a phone"), self.go_on, "primary"))
             return
-        self.column.addWidget(label(ABOUT[self.found]))
+        self.column.addWidget(label(t(ABOUT[self.found])))
         if self.found in ("stopped", "off"):
-            self.column.addWidget(button("Включить Tailscale", self.enable, "primary"))
-            self.column.addWidget(label("Или вручную в терминале:", "muted"))
+            self.column.addWidget(button(t("Switch Tailscale on"), self.enable, "primary"))
+            self.column.addWidget(label(t("Or by hand in a terminal:"), "muted"))
         for number, command in enumerate(commands(self.found), 1):
             self.column.addWidget(label(f"{number}.", "section"))
             row = QHBoxLayout()
@@ -84,17 +84,17 @@ class TailscaleHelp(Drawer):
             field.setReadOnly(True)
             field.setCursorPosition(0)
             row.addWidget(field, 1)
-            row.addWidget(button("Копировать", lambda command=command: QApplication.clipboard().setText(command)))
+            row.addWidget(button(t("Copy"), lambda command=command: QApplication.clipboard().setText(command)))
             self.column.addLayout(row)
-        self.column.addWidget(label("На телефоне поставьте приложение Tailscale и войдите в тот же аккаунт.", "muted"))
+        self.column.addWidget(label(t("Put the Tailscale app on the phone and sign in to the same account."), "muted"))
         self.column.addStretch()
-        self.column.addWidget(button("Открыть инструкцию на сайте", lambda: QDesktopServices.openUrl(QUrl(PAGE))))
+        self.column.addWidget(button(t("Open the instructions on the site"), lambda: QDesktopServices.openUrl(QUrl(PAGE))))
 
     def enable(self):
         ok, output = turn_on(self.found)
         self.open()
         if not ok:
-            self.column.insertWidget(1, label(f"Не получилось: {output[-200:]}"))
+            self.column.insertWidget(1, label(t("It did not work: {}", output[-200:])))
 
     def check(self):
         """Redraw as soon as the user has done a step."""

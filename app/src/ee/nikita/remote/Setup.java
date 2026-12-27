@@ -32,7 +32,7 @@ public class Setup extends Activity {
         logo.setImageResource(R.drawable.logo);
         l.addView(logo, ui.lp(150, 103, 0, 0, 0, 0, 16));
         l.addView(ui.wordmark(), ui.lp(-1, 48, 0, 0, 0, 0, 24));
-        TextView how = ui.text("Откройте longarm на компьютере, нажмите «Добавить телефон»: отсканируйте код или введите адрес и код вручную.", 14, Ui.MUTED);
+        TextView how = ui.text(L.t("Open longarm on the computer and press “Add a phone”: scan the code or type the address and the code."), 14, Ui.MUTED);
         how.setGravity(Gravity.CENTER);
         l.addView(how, ui.lp(-1, -2, 0, 0, 0, 0, 18));
         network = ui.text("", 14, Ui.TEXT);
@@ -40,17 +40,17 @@ public class Setup extends Activity {
         l.addView(network, ui.lp(-1, -2, 0, 0, 0, 0, 10));
         networkButton = ui.button("", Ui.TILE, () -> Tailscale.open(this));
         l.addView(networkButton, ui.lp(-1, -2, 0, 0, 0, 0, 14));
-        l.addView(ui.button("Сканировать QR-код", Ui.PICKED,
+        l.addView(ui.button(L.t("Scan the QR code"), Ui.PICKED,
             () -> startActivityForResult(new Intent(this, Scanner.class), 1)), ui.lp(-1, -2, 0, 0, 0, 0, 18));
-        address = ui.field("Адрес, например 100.101.102.103");
+        address = ui.field(L.t("Address, for example 100.101.102.103"));
         address.setSingleLine(true);
         address.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         l.addView(address, ui.lp(-1, -2, 0, 0, 0, 0, 10));
-        code = ui.field("Код из 6 цифр");
+        code = ui.field(L.t("6-digit code"));
         code.setSingleLine(true);
         code.setInputType(InputType.TYPE_CLASS_NUMBER);
         l.addView(code, ui.lp(-1, -2, 0, 0, 0, 0, 16));
-        l.addView(ui.button("Подключить", Ui.TILE, this::connect), ui.lp(-1, -2, 0, 0, 0, 0, 12));
+        l.addView(ui.button(L.t("Connect"), Ui.TILE, this::connect), ui.lp(-1, -2, 0, 0, 0, 0, 12));
         note = ui.text("", 13, Ui.MUTED);
         note.setGravity(Gravity.CENTER);
         l.addView(note);
@@ -70,10 +70,10 @@ public class Setup extends Activity {
 
     private void checkNetwork() {
         boolean have = Tailscale.installed(this), on = have && Tailscale.on();
-        network.setText(!have ? "Сначала установите Tailscale: по этой бесплатной сети телефон достаёт до компьютера. Потом войдите в тот же аккаунт, что и на компьютере."
-            : on ? "● Tailscale включён" : "Tailscale выключен. Без него longarm не работает: включите его.");
+        network.setText(!have ? L.t("Install Tailscale first: the phone reaches the computer over this free network. Then sign in to the same account as on the computer.")
+            : on ? L.t("● Tailscale is on") : L.t("Tailscale is off. longarm does not work without it: switch it on."));
         network.setTextColor(on ? Ui.GOOD : Ui.TEXT);
-        networkButton.setText(!have ? "Установить из Google Play" : "Открыть Tailscale");
+        networkButton.setText(!have ? L.t("Install from Google Play") : L.t("Open Tailscale"));
         networkButton.setVisibility(on ? View.GONE : View.VISIBLE);
     }
 
@@ -85,7 +85,7 @@ public class Setup extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         if (result == RESULT_OK && data != null) {
             fill(data);
-            note.setText("Код прочитан: проверьте адрес и нажмите «Подключить»");
+            note.setText(L.t("Code read: check the address and press “Connect”"));
         }
     }
 
@@ -101,11 +101,11 @@ public class Setup extends Activity {
     /** Computers live in a Tailscale network only: 100.64.0.0/10 or a *.ts.net name. */
     private void connect() {
         String a = address.getText().toString().trim(), c = code.getText().toString().trim();
-        if (!Tailscale.address(a)) { note.setText("Нужен адрес компьютера в Tailscale (начинается с 100.)"); return; }
-        if (c.length() != 6) { note.setText("Код состоит из 6 цифр"); return; }
+        if (!Tailscale.address(a)) { note.setText(L.t("The computer's Tailscale address is needed (starts with 100.)")); return; }
+        if (c.length() != 6) { note.setText(L.t("The code has 6 digits")); return; }
         if (Config.count(this) == 0) { redeem(a, c); return; }
         // the phone already controls computers: a new one needs the owner
-        new BiometricPrompt.Builder(this).setTitle("Добавить компьютер " + a)
+        new BiometricPrompt.Builder(this).setTitle(L.t("Add the computer {}", a))
             .setAllowedAuthenticators(Authenticators.BIOMETRIC_WEAK | Authenticators.DEVICE_CREDENTIAL).build()
             .authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
                 @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { redeem(a, c); }
@@ -113,10 +113,11 @@ public class Setup extends Activity {
     }
 
     private void redeem(String a, String c) {
-        note.setText("Подключаю…");
+        note.setText(L.t("Connecting…"));
         new Thread(() -> {
             try {
                 HttpURLConnection u = (HttpURLConnection) new URL("http://" + a + ":8765/pair").openConnection();
+                u.setRequestProperty("X-Language", L.language());
                 u.setConnectTimeout(4000);
                 u.setReadTimeout(10000);
                 u.setRequestMethod("POST");

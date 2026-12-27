@@ -3,6 +3,7 @@ import html
 
 from .config import settings
 from .shell import run
+from .i18n import t
 
 SERVICE = ("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications")
 SHOWN = {}          # key of the phone notification -> id of the desktop one
@@ -19,7 +20,7 @@ def show(body):
     app = str(body.get("app", ""))[:60]
     who = str(body.get("title", ""))[:120]
     text = str(body.get("text", ""))[:600] if settings()["notify_text"] else ""
-    title = f"Звонок: {who} · {app}" if call else f"{who} · {app}"
+    title = t("Call: {} · {}", who, app) if call else f"{who} · {app}"
     # urgency 2 keeps a call on the screen until the phone says it is over
     out = run("busctl", "--user", "call", "--", *SERVICE, "Notify", "susssasa{sv}i",
               "longarm", SHOWN.get(key, "0"), "longarm", title, html.escape(text), "0",

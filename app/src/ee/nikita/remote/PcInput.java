@@ -86,7 +86,7 @@ final class PcInput {
         try {
             Api.json(app, app.host, "/video-ctl", new JSONObject().put("input", command).put("grant", grant), 4000);
         } catch (Exception e) {
-            boolean closed = e.getMessage() != null && e.getMessage().startsWith("управление закрыто");
+            boolean closed = e.getMessage() != null && e.getMessage().startsWith(L.t("control is closed, open the lock again"));
             app.runOnUiThread(() -> {
                 if (closed) onRevoked.run();
                 app.say(Api.explain(e));

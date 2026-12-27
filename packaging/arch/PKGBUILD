@@ -1,7 +1,7 @@
 # Build from a clone of the repository:  cd packaging/arch && makepkg -si
 pkgname=longarm
-pkgver=16.0
-pkgrel=12
+pkgver=17.0
+pkgrel=1
 pkgdesc="Control your Linux PC from an Android phone"
 arch=(any)
 url="https://github.com/peqpeq/longarm"
@@ -16,7 +16,7 @@ optdepends=('android-tools: install the phone app over USB'
 package() {
     local root="$startdir/../.." lib="$pkgdir/usr/lib/longarm"
     install -d "$lib/app/res/font" "$lib/app/res/drawable-nodpi" "$lib/art"
-    cp -r "$root/server" "$root/desktop" "$lib/"
+    cp -r "$root/server" "$root/desktop" "$root/lang" "$lib/"
     find "$lib" -name __pycache__ -prune -exec rm -r {} +
     rm "$lib/desktop/install.sh" "$lib/server/phone-remote.service"
     install -m644 "$root/app/res/font/space_grotesk.ttf" "$root/app/res/font/onest.ttf" "$lib/app/res/font/"

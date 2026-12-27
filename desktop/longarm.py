@@ -9,17 +9,20 @@ sys.path.insert(0, str(ROOT / "server"))
 from PyQt6.QtCore import QByteArray, QSize, Qt, QTimer
 from PyQt6.QtGui import QFont, QFontDatabase, QIcon, QPixmap
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QApplication, QButtonGroup, QHBoxLayout, QPushButton, QStackedWidget, QVBoxLayout,
+from PyQt6.QtWidgets import (QFrame, QApplication, QButtonGroup, QHBoxLayout, QPushButton, QStackedWidget, QVBoxLayout,
                              QWidget)
 
 import preferences, system, tailscale
+from devices_view import Devices
 from overview import Chats, Models, Quick, Spending
 from phone import AddPhone
+from remote import i18n
+from remote.i18n import t
 from tailscale import TailscaleHelp
 from remote import config
 from widgets import STYLE, Weights, icon, label, page
 
-VIEWS = (("stats", "Статистика"), ("settings", "Настройки"))
+VIEWS = (("stats", "Statistics"), ("settings", "Settings"))
 
 
 class Sidebar(QWidget):
@@ -49,7 +52,7 @@ class Sidebar(QWidget):
         group = QButtonGroup(self)
         self.tabs = []
         for n, (picture, name) in enumerate(VIEWS):
-            tab = QPushButton("  " + name)
+            tab = QPushButton("  " + t(name))
             tab.setObjectName("tab")
             tab.setIcon(icon(picture))
             tab.setIconSize(QSize(18, 18))
@@ -59,19 +62,35 @@ class Sidebar(QWidget):
             group.addButton(tab)
             column.addWidget(tab)
             self.tabs.append(tab)
+        column.addSpacing(18)
+        self.devices = Devices()
+        column.addWidget(self.devices)
         column.addStretch()
-        self.state = label("", "muted")
-        column.addWidget(self.state)
+        self.plate = QFrame()
+        inside = QVBoxLayout(self.plate)
+        inside.setContentsMargins(12, 9, 12, 9)
+        inside.setSpacing(2)
+        self.state, self.note = label(), label("", "muted")
+        inside.addWidget(self.state)
+        inside.addWidget(self.note)
+        column.addWidget(self.plate)
 
     def refresh(self):
         active = system.active()
         self.network = network = tailscale.state()
-        phone = ("доступ закрыт" if system.blocked()
-                 else "телефон привязан" if Path(config.PHONE_KEY).exists() else "телефон не привязан")
-        lines = ["● Служба работает" if active else "○ Служба остановлена", phone]
+        phone = (t("Access is closed") if system.blocked()
+                 else t("Phone is paired") if Path(config.PHONE_KEY).exists() else t("No phone paired"))
+        self.state.setText(t("Service is running") if active else t("Service is stopped"))
+        lines = [phone]
         if network != "ready":
-            lines.append("○ Tailscale выключен" if network != "missing" else "○ Tailscale не установлен")
-        self.state.setText("\n".join(lines))
+            lines.append(t("Tailscale is off") if network != "missing" else t("Tailscale is not installed"))
+        self.note.setText("\n".join(lines))
+        name = "plate_on" if active else "plate_off"
+        if self.plate.objectName() != name:
+            self.plate.setObjectName(name)
+            self.plate.style().unpolish(self.plate)
+            self.plate.style().polish(self.plate)
+        self.devices.refresh()
 
 
 class Window(QWidget):
@@ -83,10 +102,10 @@ class Window(QWidget):
         quick, spending, models, chats = Quick(), Spending(), Models(), Chats()
         left, right = preferences.columns()
         self.side = Sidebar(self.open)
-        self.live = [self.side, quick, spending, models, chats, right[-1]]
+        self.live = [self.side, quick, spending, models, chats, right[1]]
         self.stack = QStackedWidget()
-        self.stack.addWidget(page("Статистика", quick, spending, ([models], [chats])))
-        self.stack.addWidget(page("Настройки", (left, right)))
+        self.stack.addWidget(page(t("Statistics"), quick, spending, ([models], [chats])))
+        self.stack.addWidget(page(t("Settings"), (left, right)))
         outer = QHBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
@@ -136,6 +155,7 @@ def main():
     weights = Weights(app)
     app.installEventFilter(weights)
     app.setStyleSheet(STYLE)
+    i18n.set_default(os.environ.get("LONGARM_LANGUAGE") or config.settings()["language"])
     shot = sys.argv[1] == "--screenshot" if len(sys.argv) > 2 else False     # used for the README
     if not shot:
         system.first_run()

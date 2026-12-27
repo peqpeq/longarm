@@ -5,12 +5,13 @@ from PyQt6.QtWidgets import QComboBox
 
 from remote import config
 from widgets import Section, Segmented, store
+from remote.i18n import t
 
-AGENTS = [("claude", "Claude"), ("ollama", "Ollama"), ("command", "Команда"), ("none", "Никто")]
-ABOUT = {"claude": "Claude Code, в который вы вошли на этом компьютере. Тратит токены.",
-         "ollama": "Модель на этом компьютере: бесплатно, нужна установленная Ollama.",
-         "command": "Любая программа: читает запрос на входе, печатает ответ.",
-         "none": "Только встроенные команды («пауза», «выключи мониторы»…). Бесплатно."}
+AGENTS = [("claude", "Claude"), ("ollama", "Ollama"), ("command", "Command"), ("none", "Nobody")]
+ABOUT = {"claude": "Claude Code you are signed in to on this computer. Spends tokens.",
+         "ollama": "A model on this computer: free, Ollama has to be installed.",
+         "command": "Any program: reads the request on stdin, prints the answer.",
+         "none": "Only the built-in commands (“pause”, “turn off monitors”…). Free."}
 CLAUDE_MODELS = ["haiku", "sonnet", "opus"]
 
 
@@ -24,17 +25,17 @@ def ollama_models():
 
 class Assistant(Section):
     def __init__(self):
-        super().__init__("Помощник в чате")
+        super().__init__(t("Chat assistant"))
         values = config.settings()
-        self.add(Segmented(AGENTS, values["agent"], self.choose))
+        self.add(Segmented([(key, t(name)) for key, name in AGENTS], values["agent"], self.choose))
         self.about = self.label("", "muted")
-        self.model_caption = self.label("Модель", "muted")
+        self.model_caption = self.label(t("Model"), "muted")
         self.model = self.add(QComboBox())
         self.model.textActivated.connect(lambda name: store("chat_model", name))
-        self.url = self.field("Адрес Ollama", values["ollama_url"], lambda v: store("ollama_url", v))
+        self.url = self.field(t("Ollama address"), values["ollama_url"], lambda v: store("ollama_url", v))
         self.url_caption = self.column.itemAt(self.column.indexOf(self.url) - 1).widget()
-        self.command = self.field("Команда", values["agent_command"], lambda v: store("agent_command", v),
-                                  "например: ollama run llama3.1")
+        self.command = self.field(t("Command"), values["agent_command"], lambda v: store("agent_command", v),
+                                  t("for example: ollama run llama3.1"))
         self.command_caption = self.column.itemAt(self.column.indexOf(self.command) - 1).widget()
         self.show_agent(values["agent"])
 
@@ -44,7 +45,7 @@ class Assistant(Section):
 
     def show_agent(self, agent):
         """Only what matters for the chosen agent."""
-        self.about.setText(ABOUT.get(agent, ""))
+        self.about.setText(t(ABOUT.get(agent, "")))
         models = CLAUDE_MODELS if agent == "claude" else ollama_models() if agent == "ollama" else []
         current = config.settings()["chat_model"]
         if models and current not in models:
@@ -60,4 +61,4 @@ class Assistant(Section):
         for widget in (self.command, self.command_caption):
             widget.setVisible(agent == "command")
         if agent == "ollama" and not models:
-            self.about.setText(ABOUT[agent] + " Сейчас она не отвечает.")
+            self.about.setText(t(ABOUT[agent]) + " " + t("It is not answering now."))

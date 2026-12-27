@@ -1,4 +1,5 @@
 """Chat sessions: several conversations side by side, kept on this computer until closed."""
+from .i18n import t
 import json, os, secrets, threading, time
 
 from .config import CONFIG_DIR
@@ -28,7 +29,7 @@ def get(ident):
 
 def new():
     with LOCK:
-        chat = {"id": secrets.token_hex(6), "title": "Новый чат", "updated": time.time(), "tokens": 0,
+        chat = {"id": secrets.token_hex(6), "title": "New chat", "updated": time.time(), "tokens": 0,
                 "claude_id": None, "history": [], "messages": [], "note": ""}
         store(load() + [chat])
         return chat
@@ -57,4 +58,5 @@ def add(ident, asked, answered, tokens=0, **state):
 
 
 def listing():
-    return [{key: c[key] for key in ("id", "title", "tokens", "updated")} for c in load()]
+    return [{**{key: c[key] for key in ("id", "tokens", "updated")}, "title": t(c["title"]) if c["title"] == "New chat" else c["title"]}
+            for c in load()]

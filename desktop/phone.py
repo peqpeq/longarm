@@ -9,10 +9,11 @@ import system, tailscale
 from drawer import Drawer
 from remote import pairing
 from widgets import button, label
+from remote.i18n import t
 
 
 class AddPhone(Drawer):
-    title = "Добавить телефон"
+    title = "Add a phone"
 
     def __init__(self, window):
         super().__init__(window)
@@ -31,22 +32,22 @@ class AddPhone(Drawer):
     def fill(self):
         address = pairing.address()
         if not system.active():
-            self.column.addWidget(label("Сначала запустите службу longarm."))
+            self.column.addWidget(label(t("Start the longarm service first.")))
             self.column.addStretch()
             return
         code = pairing.start()
-        for text, name in (("Поставьте longarm на телефон, включите Tailscale и нажмите «Сканировать QR-код».", "muted"),
-                           ("Или введите вручную. Адрес:", "muted"), (address, "section"), ("Код", "muted"),
+        for text, name in ((t("Install longarm on the phone, switch Tailscale on and press “Scan the QR code”."), "muted"),
+                           (t("Or type it in. Address:"), "muted"), (address, "section"), (t("Code"), "muted"),
                            (code, "code")):
             self.column.addWidget(label(text, name))
         picture = self.qr(f"longarm://pair?a={address}&c={code}")
         if picture:
             self.column.addWidget(picture, alignment=Qt.AlignmentFlag.AlignCenter)
-        self.state = label("Жду телефон… Код действует 5 минут.", "muted")
+        self.state = label(t("Waiting for the phone… The code works for 5 minutes."), "muted")
         self.column.addWidget(self.state)
         self.column.addStretch()
         if system.apk():
-            self.column.addWidget(button("Установить приложение по USB", self.install))
+            self.column.addWidget(button(t("Install the app over USB"), self.install))
         self.timer.start(1000)
 
     def qr(self, text):
@@ -63,9 +64,9 @@ class AddPhone(Drawer):
     def check(self):
         if not pairing.waiting():
             self.timer.stop()
-            self.state.setText("Готово: телефон подключён (или код истёк).")
+            self.state.setText(t("Done: the phone is connected (or the code expired)."))
 
     def install(self):
         ok, output = system.install_apk()
-        message = "Установлено." if ok else f"Не получилось:\n{output[-300:]}\n\nВключите на телефоне отладку по USB."
+        message = t("Installed.") if ok else t("It did not work:\n{}\n\nSwitch on USB debugging on the phone.", output[-300:])
         QMessageBox.information(self, "longarm", message)

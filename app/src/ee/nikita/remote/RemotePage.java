@@ -20,9 +20,9 @@ final class RemotePage extends Page {
     RemotePage(Main app) {
         super(app);
         LinearLayout l = ui.column();
-        buildPlayer(ui.section(l, "Сейчас играет"));
-        buildSound(ui.section(l, "Звук"));
-        buildComputer(ui.section(l, "Компьютер"));
+        buildPlayer(ui.section(l, L.t("Now playing")));
+        buildSound(ui.section(l, L.t("Sound")));
+        buildComputer(ui.section(l, L.t("Computer")));
         root = ui.scroll(l);
     }
 
@@ -70,26 +70,26 @@ final class RemotePage extends Page {
     }
 
     private void buildSound(LinearLayout sound) {
-        outputIcon = ui.tile(R.drawable.ic_vol, Ui.TILE, "Звук", () -> app.command("/mute"));
-        micIcon = ui.tile(R.drawable.ic_mic, Ui.TILE, "Микрофон", () -> app.command("/mic-mute"));
+        outputIcon = ui.tile(R.drawable.ic_vol, Ui.TILE, L.t("Sound"), () -> app.command("/mute"));
+        micIcon = ui.tile(R.drawable.ic_mic, Ui.TILE, L.t("Microphone"), () -> app.command("/mic-mute"));
         output = new Level(app, outputIcon, Ui.ACCENT, "volume");
         mic = new Level(app, micIcon, Ui.ACCENT, "mic_volume");
         sound.addView(output.row, ui.lp(-1, -2, 0, 0, 0, 0, 8));
         sound.addView(mic.row);
-        outputButton = ui.button("Выход звука", Ui.TILE, () -> app.command("/output"));
+        outputButton = ui.button(L.t("Audio output"), Ui.TILE, () -> app.command("/output"));
         outputButton.setSingleLine(true);
         sound.addView(outputButton, ui.lp(-1, -2, 0, 0, 10, 0, 0));
     }
 
     private void buildComputer(LinearLayout pc) {
         LinearLayout toggles = ui.line(), power = ui.line();
-        monitors = new Knob(ui, toggles, R.drawable.ic_mon_on, "Мониторы", app::toggleMonitors);
-        lock = new Knob(ui, toggles, R.drawable.ic_lock, "Замок", app::toggleLock);
-        night = new Knob(ui, toggles, R.drawable.ic_night, "Ночной свет", () -> app.command("/night"));
-        rgb = new Knob(ui, toggles, R.drawable.ic_rgb, "Подсветка", () -> app.command("/rgb"));
-        away = new Knob(ui, power, R.drawable.ic_mon_off, "Ухожу", this::leaveOrReturn);
-        new Knob(ui, power, R.drawable.ic_reboot, "Перезагрузка", () -> app.confirm(app.host, "/reboot"));
-        new Knob(ui, power, R.drawable.ic_power, "Выключить", () -> app.confirm(app.host, "/poweroff"));
+        monitors = new Knob(ui, toggles, R.drawable.ic_mon_on, L.t("Monitors"), app::toggleMonitors);
+        lock = new Knob(ui, toggles, R.drawable.ic_lock, L.t("Lock"), app::toggleLock);
+        night = new Knob(ui, toggles, R.drawable.ic_night, L.t("Night light"), () -> app.command("/night"));
+        rgb = new Knob(ui, toggles, R.drawable.ic_rgb, L.t("Backlight"), () -> app.command("/rgb"));
+        away = new Knob(ui, power, R.drawable.ic_mon_off, L.t("Leaving"), this::leaveOrReturn);
+        new Knob(ui, power, R.drawable.ic_reboot, L.t("Reboot"), () -> app.confirm(app.host, "/reboot"));
+        new Knob(ui, power, R.drawable.ic_power, L.t("Shut down"), () -> app.confirm(app.host, "/poweroff"));
         power.addView(new View(app), ui.lp(0, 1, 1, 0, 0, 0, 0));
         pc.addView(toggles, ui.lp(-1, -2, 0, 0, 0, 0, 10));
         pc.addView(power);
@@ -107,26 +107,26 @@ final class RemotePage extends Page {
         asleep = s == null && !blocked;
         boolean gone = s != null && s.optBoolean("locked");
         away.paint(asleep ? R.drawable.ic_wake : gone ? R.drawable.ic_lock : R.drawable.ic_mon_off,
-            asleep ? "Разбудить" : gone ? "Я вернулся" : "Ухожу", asleep || gone);
+            asleep ? L.t("Wake") : gone ? L.t("I'm back") : L.t("Leaving"), asleep || gone);
         if (s == null) {
-            track.setText(about.equals("не в сети") ? "Не в сети" : Config.name(app, h) + " " + about);
+            track.setText(about.equals(L.t("offline")) ? L.t("Offline") : Config.name(app, h) + " " + about);
             artist.setText("");
-            monitors.state(false, "Мониторы");
-            lock.state(false, "Замок");
-            night.state(false, "Ночной свет");
-            rgb.state(false, "Подсветка");
+            monitors.state(false, L.t("Monitors"));
+            lock.state(false, L.t("Lock"));
+            night.state(false, L.t("Night light"));
+            rgb.state(false, L.t("Backlight"));
             return;
         }
         boolean on = app.monitorsOn[h], shut = app.isLocked[h];
-        monitors.state(on, on ? "Мониторы горят" : "Мониторы погашены");
-        lock.state(shut, shut ? "Заблокирован" : "Открыт");
-        night.state(s.optBoolean("night"), s.optBoolean("night") ? "Ночной свет вкл" : "Ночной свет выкл");
-        rgb.state(s.optBoolean("rgb"), s.optBoolean("rgb") ? "Подсветка вкл" : "Подсветка выкл");
+        monitors.state(on, on ? L.t("Monitors on") : L.t("Monitors off"));
+        lock.state(shut, shut ? L.t("Locked") : L.t("Unlocked"));
+        night.state(s.optBoolean("night"), s.optBoolean("night") ? L.t("Night light on") : L.t("Night light off"));
+        rgb.state(s.optBoolean("rgb"), s.optBoolean("rgb") ? L.t("Backlight on") : L.t("Backlight off"));
         String name = s.optString("track");
-        track.setText(name.isEmpty() ? "Ничего не играет" : name);
+        track.setText(name.isEmpty() ? L.t("Nothing is playing") : name);
         artist.setText(s.optString("artist"));
         play.setImageResource(s.optBoolean("playing") ? R.drawable.ic_pause : R.drawable.ic_playone);
-        outputButton.setText("Выход:  " + s.optString("output"));
+        outputButton.setText(L.t("Output:  {}", s.optString("output")));
         music.row.setVisibility(s.isNull("music_volume") ? View.GONE : View.VISIBLE);
         loadCover(h, s.optString("art"));
         if (app.dragging) return;

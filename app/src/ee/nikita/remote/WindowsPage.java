@@ -18,13 +18,13 @@ final class WindowsPage extends Page {
     WindowsPage(Main app) {
         super(app);
         LinearLayout l = ui.column();
-        LinearLayout section = ui.section(l, "Запущено");
+        LinearLayout section = ui.section(l, L.t("Running"));
         list = ui.column();
         section.addView(list);
-        TextView hint = ui.text("Нажатие открывает окно на компьютере, крестик закрывает.", 12, Ui.MUTED);
+        TextView hint = ui.text(L.t("A tap opens the window on the computer, the cross closes it."), 12, Ui.MUTED);
         hint.setGravity(Gravity.CENTER);
         l.addView(hint, ui.lp(-1, -2, 0, 0, 0, 0, 10));
-        l.addView(ui.button("Обновить", Ui.TILE, this::load));
+        l.addView(ui.button(L.t("Refresh"), Ui.TILE, this::load));
         root = ui.scroll(l);
     }
 
@@ -44,7 +44,7 @@ final class WindowsPage extends Page {
 
     private void draw(JSONArray windows) {
         list.removeAllViews();
-        if (windows.length() == 0) list.addView(ui.text("Открытых окон нет", 14, Ui.MUTED));
+        if (windows.length() == 0) list.addView(ui.text(L.t("No open windows"), 14, Ui.MUTED));
         LinearLayout row = null;
         for (int i = 0; i < windows.length(); i++) {
             if (i % COLUMNS == 0) {

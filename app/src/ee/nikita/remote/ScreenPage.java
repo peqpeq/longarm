@@ -11,8 +11,8 @@ import org.json.JSONObject;
 /** Live screen of the computer, with quick buttons and, in full screen, remote control. */
 final class ScreenPage extends Page {
     private static final int[] MONITOR_ORDER = {1, 2, 0};      // left, right, both
-    private static final String[] MONITOR_NAMES = {"Левый", "Правый", "Оба"};
-    private static final String[] QUALITY = {"Авто", "Эконом", "Обычное", "Чёткое"};
+    private static final String[] MONITOR_NAMES = {"Left", "Right", "Both"};
+    private static final String[] QUALITY = {"Auto", "Economy", "Normal", "Sharp"};
 
     private final FrameLayout stage;
     private final PcInput input;
@@ -89,18 +89,18 @@ final class ScreenPage extends Page {
         monitors.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
         for (int i = 0; i < 3; i++) {
             final int n = MONITOR_ORDER[i];
-            monitorChips[n] = ui.text(MONITOR_NAMES[i], 14, Ui.TEXT);
+            monitorChips[n] = ui.text(L.t(MONITOR_NAMES[i]), 14, Ui.TEXT);
             monitorChips[n].setGravity(Gravity.CENTER);
             monitorChips[n].setPadding(ui.dp(8), ui.dp(11), ui.dp(8), ui.dp(11));
             monitorChips[n].setOnClickListener(x -> pickMonitor(n));
             monitors.addView(monitorChips[n], ui.lp(0, -2, 1, 0, 0, 0, 0));
         }
         tools = ui.line();
-        soundTile = ui.tile(R.drawable.ic_vol_off, Ui.PANEL, "Звук компьютера", this::toggleSound);
-        qualityButton = ui.button(QUALITY[quality + 1], Ui.PANEL, this::nextQuality);
-        controlTile = ui.tile(R.drawable.ic_lock, Ui.PANEL, "Управление компом", this::toggleControl);
+        soundTile = ui.tile(R.drawable.ic_vol_off, Ui.PANEL, L.t("Computer sound"), this::toggleSound);
+        qualityButton = ui.button(L.t(QUALITY[quality + 1]), Ui.PANEL, this::nextQuality);
+        controlTile = ui.tile(R.drawable.ic_lock, Ui.PANEL, L.t("Control the computer"), this::toggleControl);
         controlTile.setVisibility(View.GONE);
-        fullTile = ui.tile(R.drawable.ic_full, Ui.PANEL, "Во весь экран", () -> setFull(!full));
+        fullTile = ui.tile(R.drawable.ic_full, Ui.PANEL, L.t("Full screen"), () -> setFull(!full));
         tools.addView(soundTile, ui.lp(52, 48, 0, 0, 0, 8, 0));
         tools.addView(qualityButton, ui.lp(0, 48, 1, 0, 0, 8, 0));
         tools.addView(controlTile, ui.lp(52, 48, 0, 0, 0, 8, 0));
@@ -114,15 +114,15 @@ final class ScreenPage extends Page {
 
     private void buildQuickPanel() {
         quickPanel = ui.column();
-        LinearLayout section = ui.section(quickPanel, "Под рукой");
+        LinearLayout section = ui.section(quickPanel, L.t("At hand"));
         LinearLayout player = ui.line(), pc = ui.line();
-        previous = new Knob(ui, player, R.drawable.ic_prev, "Назад", () -> app.command("/prev"));
-        pause = new Knob(ui, player, R.drawable.ic_playone, "Пауза", () -> app.command("/pause"));
-        next = new Knob(ui, player, R.drawable.ic_next, "Дальше", () -> app.command("/next"));
-        lock = new Knob(ui, pc, R.drawable.ic_lock, "Замок", app::toggleLock);
-        monitorsKnob = new Knob(ui, pc, R.drawable.ic_mon_on, "Мониторы", app::toggleMonitors);
-        outputKnob = new Knob(ui, pc, R.drawable.ic_output, "Выход звука", () -> app.command("/output"));
-        muteKnob = new Knob(ui, pc, R.drawable.ic_vol, "Звук", () -> app.command("/mute"));
+        previous = new Knob(ui, player, R.drawable.ic_prev, L.t("Back"), () -> app.command("/prev"));
+        pause = new Knob(ui, player, R.drawable.ic_playone, L.t("Pause"), () -> app.command("/pause"));
+        next = new Knob(ui, player, R.drawable.ic_next, L.t("Next"), () -> app.command("/next"));
+        lock = new Knob(ui, pc, R.drawable.ic_lock, L.t("Lock"), app::toggleLock);
+        monitorsKnob = new Knob(ui, pc, R.drawable.ic_mon_on, L.t("Monitors"), app::toggleMonitors);
+        outputKnob = new Knob(ui, pc, R.drawable.ic_output, L.t("Audio output"), () -> app.command("/output"));
+        muteKnob = new Knob(ui, pc, R.drawable.ic_vol, L.t("Sound"), () -> app.command("/mute"));
         volume = new Level(app, ui.image(R.drawable.ic_vol), Ui.ACCENT, "volume");
         section.addView(volume.row, ui.lp(-1, -2, 0, 0, 0, 0, 8));
         section.addView(player, ui.lp(-1, -2, 0, 0, 0, 0, 6));
@@ -131,7 +131,7 @@ final class ScreenPage extends Page {
 
     private void buildInputRow() {
         chatRow = ui.line();
-        field = ui.field("Что сделать?");
+        field = ui.field(L.t("What should I do?"));
         field.setSingleLine(true);
         field.setImeOptions(EditorInfo.IME_ACTION_SEND | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         field.setOnEditorActionListener((v, a, e) -> { submit(); return true; });
@@ -144,29 +144,29 @@ final class ScreenPage extends Page {
             }
         });
         chatRow.addView(field, ui.lp(0, -2, 1, 0, 0, 6, 0));
-        micTile = ui.tile(R.drawable.ic_mic, Ui.PANEL, "Голос", app::listen);
+        micTile = ui.tile(R.drawable.ic_mic, Ui.PANEL, L.t("Voice"), app::listen);
         chatRow.addView(micTile, ui.lp(48, 46, 0, 0, 0, 6, 0));
         escTile = ui.tile(R.drawable.ic_close, Ui.PANEL, "Esc", () -> input.send("key esc"));
-        backTile = ui.tile(R.drawable.ic_bksp, Ui.PANEL, "Стереть", () -> input.send("key backspace"));
-        enterTile = ui.tile(R.drawable.ic_enter, Ui.PANEL, "Ввод", () -> input.send("key enter"));
+        backTile = ui.tile(R.drawable.ic_bksp, Ui.PANEL, L.t("Erase"), () -> input.send("key backspace"));
+        enterTile = ui.tile(R.drawable.ic_enter, Ui.PANEL, L.t("Enter"), () -> input.send("key enter"));
         gestures.touchpad = prefs().getBoolean("pad2", false);
-        padTile = ui.tile(gestures.touchpad ? R.drawable.ic_pad : R.drawable.ic_tap, Ui.PANEL, "Тачпад или прямое касание",
+        padTile = ui.tile(gestures.touchpad ? R.drawable.ic_pad : R.drawable.ic_tap, Ui.PANEL, L.t("Touchpad or direct touch"),
             this::toggleTouchpad);
         for (ImageView key : new ImageView[]{padTile, escTile, backTile, enterTile}) {
             key.setVisibility(View.GONE);
             chatRow.addView(key, ui.lp(48, 46, 0, 0, 0, 6, 0));
         }
-        chatRow.addView(ui.tile(R.drawable.ic_send, Ui.ACCENT, "Отправить", this::submit), ui.lp(48, 46, 0, 0, 0, 0, 0));
+        chatRow.addView(ui.tile(R.drawable.ic_send, Ui.ACCENT, L.t("Send"), this::submit), ui.lp(48, 46, 0, 0, 0, 0, 0));
         stage.addView(chatRow, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
     }
 
     private void buildOverlays() {
         // while controlling, touches go to the computer, so the buttons are reopened with this handle
-        handle = ui.tile(R.drawable.ic_menu, Ui.PANEL, "Кнопки", () -> setChrome(true));
+        handle = ui.tile(R.drawable.ic_menu, Ui.PANEL, L.t("Buttons"), () -> setChrome(true));
         handle.setVisibility(View.GONE);
         stage.addView(handle, new FrameLayout.LayoutParams(ui.dp(56), ui.dp(30), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
-        keysButton = ui.tile(R.drawable.ic_keyboard, 0xD97C4DFF, "Клавиатура", this::openKeyboard);
+        keysButton = ui.tile(R.drawable.ic_keyboard, 0xD97C4DFF, L.t("Keyboard"), this::openKeyboard);
         keysButton.setVisibility(View.GONE);
         FrameLayout.LayoutParams corner = new FrameLayout.LayoutParams(ui.dp(52), ui.dp(52), Gravity.BOTTOM | Gravity.END);
         corner.setMargins(0, 0, ui.dp(16), ui.dp(16));
@@ -338,14 +338,14 @@ final class ScreenPage extends Page {
     private void nextQuality() {
         quality = quality == 2 ? -1 : quality + 1;
         prefs().edit().putInt("quality", quality).apply();
-        qualityButton.setText(QUALITY[quality + 1]);
+        qualityButton.setText(L.t(QUALITY[quality + 1]));
         restart();
         setChrome(true);
     }
 
     private void toggleControl() {
         if (control) setControl(false);
-        else app.security.signed(app.host, "control", "Управление компьютером", "/control", r -> {
+        else app.security.signed(app.host, "control", L.t("Control of the computer"), "/control", r -> {
             input.open(r.optString("grant"));
             setControl(true);
         });
@@ -362,20 +362,20 @@ final class ScreenPage extends Page {
         controlTile.setBackground(ui.shape(control ? Ui.ACCENT : Ui.PANEL, 24, 0));
         micTile.setVisibility(control ? View.GONE : View.VISIBLE);
         for (View key : new View[]{padTile, escTile, backTile, enterTile}) key.setVisibility(control ? View.VISIBLE : View.GONE);
-        field.setHint(control ? "Печатайте — сразу набирается на компе" : "Что сделать?");
+        field.setHint(control ? L.t("Type: it goes straight to the computer") : L.t("What should I do?"));
         field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | (control ? android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS : 0));
         clearField();
         if (full) setChrome(true);
-        if (control) app.say(gestures.touchpad ? "Тачпад: палец двигает указатель, нажатие — клик под ним, два пальца — прокрутка"
-            : "Нажатие — клик (два — открыть), свайп — прокрутка, удержание — правый клик");
+        if (control) app.say(gestures.touchpad ? L.t("Touchpad: a finger moves the pointer, a tap clicks under it, two fingers scroll")
+            : L.t("Tap clicks (twice opens), swipe scrolls, hold is a right click"));
     }
 
     private void toggleTouchpad() {
         gestures.touchpad = !gestures.touchpad;
         prefs().edit().putBoolean("pad2", gestures.touchpad).apply();
         padTile.setImageResource(gestures.touchpad ? R.drawable.ic_pad : R.drawable.ic_tap);
-        app.say(gestures.touchpad ? "Тачпад: ведите пальцем — двигается указатель, нажатие — клик под ним"
-            : "Прямое касание: клик там, где нажали");
+        app.say(gestures.touchpad ? L.t("Touchpad: slide to move the pointer, tap to click under it")
+            : L.t("Direct touch: clicks where you tap"));
         setChrome(true);
     }
 
@@ -397,7 +397,7 @@ final class ScreenPage extends Page {
         if (!app.chat.submit(field.getText().toString())) return;
         field.setText("");
         app.hideKeyboard(field);
-        note("думаю…", 0);
+        note(L.t("thinking…"), 0);
     }
 
     void dictated(String text) {
@@ -418,9 +418,9 @@ final class ScreenPage extends Page {
 
     /** The label over the frame: what is being shown. */
     private void mark(String problem) {
-        String which = monitor == 0 ? "оба монитора" : monitor == 1 ? "левый монитор" : "правый монитор";
+        String which = monitor == 0 ? L.t("both monitors") : monitor == 1 ? L.t("left monitor") : L.t("right monitor");
         String where = Config.name(app, app.host) + " · " + which;
-        badge.setText(problem != null ? where + " · " + problem : "● " + where + (app.isLocked[app.host] ? " · заблокирован" : ""));
+        badge.setText(problem != null ? where + " · " + problem : "● " + where + (app.isLocked[app.host] ? " · " + L.t("locked") : ""));
         badge.setTextColor(problem != null ? Ui.MUTED : Ui.GOOD);
     }
 
@@ -435,12 +435,12 @@ final class ScreenPage extends Page {
         if (s == null) return;
         boolean playing = s.optBoolean("playing"), locked = s.optBoolean("locked"),
             on = s.optBoolean("monitors", true), muted = s.optBoolean("muted");
-        pause.paint(playing ? R.drawable.ic_pause : R.drawable.ic_playone, playing ? "Играет" : "Пауза", playing);
-        previous.paint(R.drawable.ic_prev, "Назад", false);
-        lock.paint(R.drawable.ic_lock, locked ? "Заблокирован" : "Открыт", locked);
-        monitorsKnob.paint(on ? R.drawable.ic_mon_on : R.drawable.ic_mon_off, on ? "Экраны горят" : "Экраны погашены", on);
-        outputKnob.paint(R.drawable.ic_output, s.optString("output", "Выход"), false);
-        muteKnob.paint(muted ? R.drawable.ic_vol_off : R.drawable.ic_vol, muted ? "Звук выключен" : "Звук есть", !muted);
+        pause.paint(playing ? R.drawable.ic_pause : R.drawable.ic_playone, playing ? L.t("Playing") : L.t("Pause"), playing);
+        previous.paint(R.drawable.ic_prev, L.t("Back"), false);
+        lock.paint(R.drawable.ic_lock, locked ? L.t("Locked") : L.t("Unlocked"), locked);
+        monitorsKnob.paint(on ? R.drawable.ic_mon_on : R.drawable.ic_mon_off, on ? L.t("Screens on") : L.t("Screens off"), on);
+        outputKnob.paint(R.drawable.ic_output, s.optString("output", L.t("Output")), false);
+        muteKnob.paint(muted ? R.drawable.ic_vol_off : R.drawable.ic_vol, muted ? L.t("Sound off") : L.t("Sound on"), !muted);
         if (!app.dragging) volume.set(s.optInt("volume"));
     }
 
@@ -452,7 +452,7 @@ final class ScreenPage extends Page {
 
     /** Ask for a fingerprint to watch computer h. */
     void allowView(int h, Runnable then) {
-        app.security.signed(h, "view", "Показать экран компьютера", "/view", r -> {
+        app.security.signed(h, "view", L.t("Show the computer's screen"), "/view", r -> {
             viewGrants[h] = r.optString("grant");
             declined = false;
             then.run();
@@ -465,7 +465,7 @@ final class ScreenPage extends Page {
         if (app.page != Main.SCREEN) declined = false;
         if (want && viewGrants[app.host].isEmpty()) {
             want = false;
-            mark("нажмите и приложите палец");
+            mark(L.t("tap and put your finger on the sensor"));
             if (!declined) {      // do not ask again and again after the user cancelled
                 declined = true;
                 allowView(app.host, this::updateLive);
@@ -502,7 +502,7 @@ final class ScreenPage extends Page {
                 new VideoStream(app, video, viewer).play(h, "m=" + m + "&q=" + quality + "&g=" + viewGrants[h]);
             } catch (Exception e) {
                 String message = e.getMessage() == null ? "" : e.getMessage();
-                if (message.startsWith("просмотр закрыт")) {
+                if (message.startsWith(L.t("viewing is closed: a fingerprint is needed"))) {
                     app.runOnUiThread(() -> {
                         viewGrants[h] = "";
                         declined = false;
@@ -512,7 +512,7 @@ final class ScreenPage extends Page {
                     });
                     return;
                 }
-                String why = e instanceof IOException && message.startsWith("трансляция") ? message : "нет связи";
+                String why = e instanceof IOException && message.startsWith(L.t("stream:")) ? message : L.t("no connection");
                 app.runOnUiThread(() -> { if (mine == generation) mark(why); });
                 SystemClock.sleep(3000);
             }

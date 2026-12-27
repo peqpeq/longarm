@@ -5,6 +5,7 @@ from . import audio, media, power, screen, windows
 from .config import require
 from .shell import later, run, spawn
 import discordctl
+from .i18n import t
 
 def system(verb):
     require("power")
@@ -38,13 +39,13 @@ BUTTONS = {
 
 def open_url(url):
     if not re.match(r"https?://", url or ""):
-        raise ValueError("нужна ссылка http(s)")
+        raise ValueError(t("an http(s) link is needed"))
     spawn("xdg-open", url)
 
 
 def launch(app):
     if app not in windows.apps():
-        raise ValueError("нет такого приложения")
+        raise ValueError(t("there is no such app"))
     spawn("gtk-launch", app)
 
 
@@ -65,7 +66,7 @@ WITH_ARGUMENT = {
     "monitors": power.monitors,
     "rgb": power.rgb,
     "clipboard": clipboard,
-    "notify": lambda arg: run("notify-send", "--", "Телефон", arg),
+    "notify": lambda arg: run("notify-send", "--", t("Phone"), arg),
     "discord_join": discordctl.join,
     "discord_call": discordctl.call,
     "discord_mute": discordctl.mute,
@@ -95,5 +96,5 @@ def act(request):
     elif kind in PLAIN:
         result = PLAIN[kind]()
     else:
-        raise ValueError("этого я не умею")
+        raise ValueError(t("I cannot do that"))
     return result if isinstance(result, str) else None

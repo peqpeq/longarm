@@ -2,9 +2,10 @@
 import base64, hmac, json, os, sys, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import chat, chats, notify, pairing, screen, security, stream, usage
+from . import chat, chats, devices, i18n, notify, pairing, screen, security, stream, usage
 from .actions import BUTTONS, act
 from .config import BLOCK, PORT, me, require, settings
+from .i18n import t
 from .media import art
 from .network import wake
 from .power import unlock
@@ -25,10 +26,10 @@ def save_upload(stream_in, name, length):
             chunk = stream_in.read(min(length, 1 << 20))
             if not chunk:
                 os.unlink(path)
-                raise ValueError("передача оборвалась")
+                raise ValueError(t("the transfer was cut off"))
             f.write(chunk)
             length -= len(chunk)
-    run("notify-send", "--", "Файл с телефона", path)
+    run("notify-send", "--", t("File from the phone"), path)
     return path
 
 
@@ -53,12 +54,14 @@ class Handler(BaseHTTPRequestHandler):
         self.handle_safely(self.post)
 
     def handle_safely(self, method):
+        i18n.use(self.headers.get("X-Language", ""))
         if self.command == "POST" and self.path == "/pair":       # the only request without a token
             return self.pair()
         if not hmac.compare_digest(self.headers.get("Authorization", "").encode(), f"Bearer {self.secret}".encode()):
             return self.reply(403, {"error": "forbidden"})
+        devices.seen(self.client_address[0])
         if os.path.exists(BLOCK):
-            return self.reply(423, {"error": "доступ закрыт на этом компьютере"})
+            return self.reply(423, {"error": t("access is closed on this computer")})
         try:
             url = urllib.parse.urlsplit(self.path)
             method(url.path, {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()})
@@ -71,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length") or 0)
             if not 0 < length <= 1000:
-                raise ValueError("непонятный запрос")
+                raise ValueError(t("unknown request"))
             self.reply(200, pairing.redeem(str(json.loads(self.rfile.read(length)).get("code", ""))))
         except PermissionError as e:
             self.reply(403, {"error": str(e)})
@@ -118,15 +121,15 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length") or 0)
         if path == "/upload":
             if not 0 <= length <= 4 << 30:
-                raise ValueError("слишком большой файл")
+                raise ValueError(t("the file is too large"))
             return self.reply(200, {"saved": save_upload(self.rfile, query.get("name", "file"), length)})
         if length > (40 << 20 if path == "/clip" else 1 << 20):
-            raise ValueError("слишком длинный запрос")
+            raise ValueError(t("the request is too long"))
         body = json.loads(self.rfile.read(length) or b"{}")
 
         if path == "/video-ctl":
             if not stream.steer(body):
-                return self.reply(400, {"error": "непонятный ввод"})
+                return self.reply(400, {"error": t("unknown input")})
             return self.reply(200, {})
         if path == "/enroll":
             security.enroll(str(body.get("key", "")))
@@ -177,7 +180,8 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     Handler.secret = security.token()
+    i18n.set_default(settings()["language"])
     host = sys.argv[1] if len(sys.argv) > 1 else run("tailscale", "ip", "-4")
     if not host:
-        sys.exit("нет адреса Tailscale")
+        sys.exit("no Tailscale address")
     ThreadingHTTPServer((host, PORT), Handler).serve_forever()

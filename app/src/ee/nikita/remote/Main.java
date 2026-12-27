@@ -16,7 +16,7 @@ import org.json.JSONObject;
 public class Main extends Activity {
     static final int CHAT = 0, REMOTE = 1, SCREEN = 2, WINDOWS = 3, EXCHANGE = 4;
     static final int HEAR = 2, PICK_FILES = 1, PICK_IMAGE = 3;
-    private static final String[] PAGES = {"Чат", "Пульт", "Экран", "Окна", "Обмен"};
+    private static final String[] PAGES = {"Chat", "Remote", "Screen", "Windows", "Share"};
     private static final int[] PAGE_ICONS = {R.drawable.ic_chat, R.drawable.ic_remote, R.drawable.ic_screen,
         R.drawable.ic_grid, R.drawable.ic_swap};
 
@@ -112,7 +112,7 @@ public class Main extends Activity {
         FrameLayout top = new FrameLayout(this);
         top.addView(brand, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
         TextView settings = ui.text("⚙", 20, Ui.MUTED);
-        settings.setContentDescription("Настройки");
+        settings.setContentDescription(L.t("Settings"));
         settings.setPadding(ui.dp(12), 0, ui.dp(8), 0);
         settings.setOnClickListener(x -> Menu.open(this));
         top.addView(settings, new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.CENTER_VERTICAL));
@@ -126,10 +126,10 @@ public class Main extends Activity {
         LinearLayout notice = ui.column();
         notice.setBackground(ui.shape(Ui.TILE, 20, 0xFFFF5A67));
         notice.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
-        TextView why = ui.text("Tailscale выключен. Без него компьютеры не видны: включите его.", 14, Ui.TEXT);
+        TextView why = ui.text(L.t("Tailscale is off. The computers cannot be seen without it: switch it on."), 14, Ui.TEXT);
         why.setGravity(Gravity.CENTER);
         notice.addView(why, ui.lp(-1, -2, 0, 0, 0, 0, 10));
-        notice.addView(ui.button("Включить Tailscale", Ui.PICKED, () -> Tailscale.open(this)), ui.lp(-1, -2, 0, 0, 0, 0, 0));
+        notice.addView(ui.button(L.t("Switch Tailscale on"), Ui.PICKED, () -> Tailscale.open(this)), ui.lp(-1, -2, 0, 0, 0, 0, 0));
         notice.setVisibility(View.GONE);
         return notice;
     }
@@ -173,7 +173,7 @@ public class Main extends Activity {
             LinearLayout.LayoutParams pill = ui.lp(56, 30, 0, 0, 0, 0, 2);
             pill.gravity = Gravity.CENTER_HORIZONTAL;
             tab.addView(ui.image(PAGE_ICONS[i]), pill);
-            TextView label = ui.text(PAGES[i], 11, Ui.TEXT);
+            TextView label = ui.text(L.t(PAGES[i]), 11, Ui.TEXT);
             label.setGravity(Gravity.CENTER);
             tab.addView(label);
             tab.setOnClickListener(x -> show(n));
@@ -195,7 +195,7 @@ public class Main extends Activity {
         TextView tagline = ui.text("Your PC. Within reach.", 15, Ui.TEXT);
         tagline.setGravity(Gravity.CENTER);
         lock.addView(tagline, ui.lp(-1, -2, 0, 0, 0, 0, 48));
-        lock.addView(ui.button("Разблокировать", Ui.PICKED, this::authenticate), ui.lp(220, -2, 0, 0, 0, 0, 0));
+        lock.addView(ui.button(L.t("Unlock"), Ui.PICKED, this::authenticate), ui.lp(220, -2, 0, 0, 0, 0, 0));
         return lock;
     }
 
@@ -223,7 +223,7 @@ public class Main extends Activity {
         if (hosts.length == 1) { sendShared(0, uri, text); return; }
         String[] names = new String[hosts.length];
         for (int h = 0; h < names.length; h++) names[h] = Config.name(this, h);
-        ui.choose("Куда отправить?", names, h -> sendShared(h, uri, text));
+        ui.choose(L.t("Where to send?"), names, h -> sendShared(h, uri, text));
     }
 
     private void sendShared(int h, Uri uri, String text) {
@@ -311,7 +311,7 @@ public class Main extends Activity {
         authenticate();
     }
 
-    private void authenticate() { security.fingerprint("Отпечаток или пароль телефона", this::unlockApp); }
+    private void authenticate() { security.fingerprint(L.t("Fingerprint or the phone's password"), this::unlockApp); }
 
     private void unlockApp() {
         locked = false;
@@ -367,20 +367,20 @@ public class Main extends Activity {
     void confirm(int h, String path) {
         String where = "«" + Config.name(this, h) + "»";
         if (path.equals("/unlock")) {
-            security.signed(h, "unlock", "Разблокировать " + where, "/unlock", s -> apply(h, s));
+            security.signed(h, "unlock", L.t("Unlock {}", where), "/unlock", s -> apply(h, s));
             return;
         }
         Runnable run = () -> new Thread(() -> {
             try {
                 JSONObject s = Api.json(this, h, path, new JSONObject(), 8000);
-                String left = path.equals("/sleep") ? "спит" : path.equals("/poweroff") ? "выключен"
-                    : path.equals("/reboot") ? "перезагружается" : "";
+                String left = path.equals("/sleep") ? L.t("asleep") : path.equals("/poweroff") ? L.t("powered off")
+                    : path.equals("/reboot") ? L.t("rebooting") : "";
                 getSharedPreferences("s", 0).edit().putString("left-" + Config.get(this, h).id, left).apply();
                 if (left.isEmpty()) runOnUiThread(() -> apply(h, s));
             } catch (Exception e) { runOnUiThread(() -> say(Api.explain(e))); }
         }).start();
-        String what = path.equals("/sleep") ? "Усыпить" : path.equals("/reboot") ? "Перезагрузить" : "Выключить";
-        ui.ask(what + " " + where + "?", new String[]{"Отмена", what},
+        String what = path.equals("/sleep") ? L.t("Sleep") : path.equals("/reboot") ? L.t("Reboot") : L.t("Shut down");
+        ui.ask(what + " " + where + "?", new String[]{L.t("Cancel"), what},
             path.equals("/poweroff") ? 0xFF8E2F45 : Ui.ACCENT, null, run);
     }
 
@@ -409,14 +409,14 @@ public class Main extends Activity {
         String about;
         if (s == null) {
             String left = p.getString("left-" + Config.get(this, h).id, "");
-            about = blocked ? "доступ закрыт" : left.isEmpty() ? "не в сети" : left;
+            about = blocked ? L.t("access closed") : left.isEmpty() ? L.t("offline") : left;
         } else {
             if (p.contains("left-" + Config.get(this, h).id)) p.edit().remove("left-" + Config.get(this, h).id).apply();
             isLocked[h] = s.optBoolean("locked");
             monitorsOn[h] = s.optBoolean("monitors", true);
             Wake.remember(this, h, s);
-            about = isLocked[h] ? "заблокирован" : !monitorsOn[h] ? "экраны погашены"
-                : "ЦП " + s.optInt("cpu") + "% · ОЗУ " + s.optInt("mem") + "%";
+            about = isLocked[h] ? L.t("locked") : !monitorsOn[h] ? L.t("screens off")
+                : L.t("CPU {}% · RAM {}%", s.optInt("cpu"), s.optInt("mem"));
         }
         hostState[h].setText(about);
         if (s != null && h == 0) chat.showUsage(s.optJSONObject("usage"));
@@ -430,9 +430,9 @@ public class Main extends Activity {
         try {
             startActivityForResult(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU"), HEAR);
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, L.locale()), HEAR);
         } catch (ActivityNotFoundException e) {
-            say("На телефоне нет распознавания речи");
+            say(L.t("The phone has no speech recognition"));
         }
     }
 

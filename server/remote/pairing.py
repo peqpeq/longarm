@@ -3,6 +3,7 @@ import hmac, json, os, secrets, threading, time
 
 from .config import CONFIG_DIR, PHONE_KEY, PORT, TOKEN_FILE, settings
 from .shell import run
+from .i18n import t
 
 FILE = CONFIG_DIR + "/pairing.json"
 LOCK = threading.Lock()
@@ -61,14 +62,14 @@ def redeem(code):
     with LOCK:
         state = _read()
         if not state:
-            raise PermissionError("на компьютере не открыто подключение: нажмите «Добавить телефон»")
+            raise PermissionError(t("pairing is not open on the computer: press “Add a phone”"))
         if not hmac.compare_digest(state["code"].encode(), code.encode()):
             state["tries"] += 1
             _write(state)
-            raise PermissionError("неверный код")
+            raise PermissionError(t("wrong code"))
         stop()
         # a newly connected phone has its own fingerprint key: forget the previous one
         if os.path.exists(PHONE_KEY):
             os.unlink(PHONE_KEY)
-    run("notify-send", "--", "longarm", "Телефон подключён")
+    run("notify-send", "--", "longarm", t("Phone connected"))
     return {"computers": computers()}

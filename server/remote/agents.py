@@ -3,6 +3,7 @@ import json, os, shlex, subprocess, urllib.request
 
 from . import usage
 from .config import CACHE_DIR, CLAUDE, settings
+from .i18n import t
 
 
 class Session:
@@ -47,11 +48,11 @@ def command(session, system, message):
     """Any program that reads the prompt on stdin and prints the answer. Its tokens are unknown."""
     argv = shlex.split(settings()["agent_command"])
     if not argv:
-        raise ValueError("не задана команда агента")
-    past = "".join(f"{asked}\nОтвет: {answered}\n" for asked, answered in session.history[-4:])
+        raise ValueError(t("the agent's command is not set"))
+    past = "".join(f"{asked}\nAnswer: {answered}\n" for asked, answered in session.history[-4:])
     r = subprocess.run(argv, input=f"{system}\n\n{past}{message}", capture_output=True, text=True, timeout=110)
     if r.returncode:
-        raise ValueError(r.stderr.strip()[-200:] or "агент завершился с ошибкой")
+        raise ValueError(r.stderr.strip()[-200:] or t("the agent failed"))
     usage.record(0)
     return r.stdout.strip(), 0
 
@@ -63,7 +64,7 @@ def answer(session, system, message):
     """Ask the configured agent. Returns (text, tokens spent)."""
     backend = BACKENDS.get(settings()["agent"])
     if not backend:
-        raise ValueError("агент выключен: работают только простые команды")
+        raise ValueError(t("the agent is off: only the simple commands work"))
     text, tokens = backend(session, system, message)
     session.history = session.history[-8:] + [(message, text)]
     return text, tokens

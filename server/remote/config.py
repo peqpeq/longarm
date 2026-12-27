@@ -1,5 +1,6 @@
 """Paths and user settings. Settings live in config.json and are re-read on every use."""
 import json, os, shutil, socket
+from .i18n import t
 
 os.environ.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
 os.environ.setdefault("DBUS_SESSION_BUS_ADDRESS", f"unix:path={os.environ['XDG_RUNTIME_DIR']}/bus")
@@ -27,6 +28,7 @@ DEFAULTS = {
     "notify_text": True,             # show the message itself, not only who wrote
     "agent": "claude",               # who answers what the quick rules do not understand
     "chat_model": "sonnet",
+    "language": "",                  # "" follows the system; "en", "ru", "et"
     "agent_command": "",             # for agent "command": reads the prompt on stdin, prints the answer
     "ollama_url": "http://127.0.0.1:11434",
     "allow": {feature: True for feature in FEATURES},
@@ -59,4 +61,4 @@ def computer(ident):
 
 def require(feature):
     if not settings()["allow"][feature]:
-        raise PermissionError("это выключено в настройках на компьютере")
+        raise PermissionError(t("this is switched off in the computer's settings"))

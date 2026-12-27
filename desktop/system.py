@@ -3,6 +3,7 @@ import os, shutil, subprocess
 from pathlib import Path
 
 from remote import config
+from remote.i18n import t
 
 ROOT = Path(__file__).resolve().parent.parent
 SERVICE = "phone-remote"
@@ -55,7 +56,7 @@ def apk():
 
 def install_apk():
     if not shutil.which("adb"):
-        return False, "Не установлен adb (пакет android-tools)."
+        return False, t("adb is not installed (package android-tools).")
     return run("adb", "install", "--no-incremental", "-r", str(apk()), timeout=120)
 
 

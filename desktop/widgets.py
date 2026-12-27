@@ -13,6 +13,8 @@ SIDE = "#0F0D14"
 
 # line icons drawn like the logo: thick strokes with round ends, on a 24x24 grid
 ICONS = {
+    "phone": '<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M11 17h2"/>',
+    "monitor": '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>',
     "add": '<rect x="5" y="3" width="11" height="18" rx="3"/><path d="M19 8v6M16 11h6"/>',
     "shut": '<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M3 3l18 18"/>',
     "on": '<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M11 17h2"/>',
@@ -29,6 +31,9 @@ QWidget#root, QDialog {{ background: {BG}; }}
 QScrollArea, QWidget#body {{ background: transparent; }}
 QToolTip {{ background: {SIDE}; border: 1px solid {OUTLINE}; }}
 QLabel#muted {{ color: {MUTED}; }}
+QLabel#online {{ color: #5CD68A; }}
+QFrame#plate_on {{ background: rgba(70,200,120,46); border: 1px solid #46C878; border-radius: 14px; }}
+QFrame#plate_off {{ background: rgba(255,90,103,46); border: 1px solid #FF5A67; border-radius: 14px; }}
 QLabel#title {{ font-size: 28px; font-weight: 700; }}
 QLabel#section {{ color: {ACCENT}; font-size: 13px; font-weight: 700; margin: 14px 0 6px 0; }}
 QLabel#big {{ font-size: 36px; font-weight: 700; }}

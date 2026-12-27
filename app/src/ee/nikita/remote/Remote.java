@@ -48,12 +48,12 @@ public class Remote extends AppWidgetProvider {
             render(c, h, Api.json(c, h, path, body, 6000), null);
         } catch (Exception e) {
             JSONObject blocked = Api.blockedState(e);
-            render(c, h, blocked, blocked == null ? "не в сети" : null);
+            render(c, h, blocked, blocked == null ? L.t("offline") : null);
         }
     }
 
     /** The app pushes fresh state here as well, so the widget does not lag behind. */
-    static void render(Context c, int h, JSONObject s) { render(c, h, s, s == null ? "не в сети" : null); }
+    static void render(Context c, int h, JSONObject s) { render(c, h, s, s == null ? L.t("offline") : null); }
 
     static void render(Context c, int h, JSONObject s, String note) {
         if (h != host(c) || h >= Config.count(c)) return;
@@ -68,7 +68,7 @@ public class Remote extends AppWidgetProvider {
         if (online) {
             c.getSharedPreferences("w", 0).edit().putBoolean("mon" + h, s.optBoolean("monitors", true)).apply();
             String title = s.optString("title");
-            v.setTextViewText(R.id.media, title.isEmpty() ? "Ничего не играет" : title);
+            v.setTextViewText(R.id.media, title.isEmpty() ? L.t("Nothing is playing") : title);
             boolean muted = s.optBoolean("muted"), mic = !s.optBoolean("mic_muted"), mon = s.optBoolean("monitors", true), locked = s.optBoolean("locked");
             v.setImageViewResource(R.id.w_play, s.optBoolean("playing") ? R.drawable.ic_pause : R.drawable.ic_playone);
             v.setImageViewResource(R.id.w_mute, muted ? R.drawable.ic_vol_off : R.drawable.ic_vol);
@@ -76,7 +76,7 @@ public class Remote extends AppWidgetProvider {
             toggle(v, R.id.w_mon, mon ? R.drawable.ic_mon_on : R.drawable.ic_mon_off, !mon);
             toggle(v, R.id.w_lock, R.drawable.ic_lock, locked);
         } else {
-            v.setTextViewText(R.id.media, blocked ? "Доступ закрыт на компьютере" : !Tailscale.on() ? "Включите Tailscale" : "…".equals(note) ? "Обновляю…" : "Не в сети");
+            v.setTextViewText(R.id.media, blocked ? L.t("Access is closed on the computer") : !Tailscale.on() ? L.t("Switch Tailscale on") : "…".equals(note) ? L.t("Updating…") : L.t("Offline"));
         }
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         for (int k = 0; k < BUTTONS.length; k++)
