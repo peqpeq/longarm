@@ -5,10 +5,11 @@ from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import QApplication, QFrame, QHBoxLayout, QVBoxLayout, QWidget
 
 from remote import config
+from remote.models import OLLAMA_OFFERED
 from remote.i18n import t
 from widgets import button, clear, icon, label
 
-MODEL = "qwen3.5:4b"      # fits an 8 GB video card with room to spare
+MODEL = OLLAMA_OFFERED[0]
 
 
 def arch():
@@ -104,14 +105,17 @@ class AgentSetup(QWidget):
     def show_steps(self, agent, models):
         """Redrawn only when something was done or another agent was chosen."""
         found = steps(agent, models)
+        more = next((name for name in OLLAMA_OFFERED if name not in models), None) if agent == "ollama" and models else None
         # a second pacman cannot start while one is at work: say so before the user tries
         busy = os.path.exists("/var/lib/pacman/db.lck") and any("pacman" in c and not done for _, c, done in found)
-        if (found, busy) == self.shown:
+        if (found, busy, more) == self.shown:
             return
-        self.shown = found, busy
+        self.shown = found, busy, more
         clear(self.column)
         for number, step in enumerate(found, 1):
             self.column.addWidget(Step(number, *step))
+        if more:      # one more to choose from
+            self.column.addWidget(Step(len(found) + 1, t("One more model, to choose from"), f"ollama pull {more}", False))
         if busy:
             self.column.addWidget(label(t("Another installation is running: wait for it to finish."), "muted"))
         if found and all(done for _, _, done in found):

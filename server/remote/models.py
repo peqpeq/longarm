@@ -11,7 +11,9 @@ CLAUDE = {"haiku": ("Fastest and cheapest: enough for simple commands", 2000),
 CODEX = {"luna": ("Fast and light on your limit: enough for commands and everyday questions", 5200),
          "sol": ("Smarter: for vague requests and harder questions", 5200),
          "astra": ("The strongest, uses up the limit fastest", 5300)}
-RECOMMENDED = {"claude": "sonnet", "codex": "luna"}      # family
+RECOMMENDED = {"claude": "sonnet", "codex": "luna", "ollama": "qwen3.5:4b"}      # family, for Ollama the model
+# offered for download, smallest first; both fit an 8 GB video card
+OLLAMA_OFFERED = ("qwen3.5:4b", "qwen3.5:9b")
 
 
 def codex_models():
@@ -29,12 +31,17 @@ def codex_models():
     return found
 
 
-def ollama_models():
+def ollama_installed():
+    """{name: size in bytes} of the downloaded models."""
     try:
         url = settings()["ollama_url"].rstrip("/") + "/api/tags"
-        return [m["name"] for m in json.load(urllib.request.urlopen(url, timeout=1))["models"]]
+        return {m["name"]: m.get("size", 0) for m in json.load(urllib.request.urlopen(url, timeout=1))["models"]}
     except (OSError, ValueError, KeyError):
-        return []
+        return {}
+
+
+def ollama_models():
+    return list(ollama_installed())
 
 
 def title(ident):
@@ -51,12 +58,14 @@ def catalog(agent):
     elif agent == "codex":
         rows = codex_models()
     elif agent == "ollama":
-        rows = [("", name) for name in ollama_models()]
+        sizes = ollama_installed()
+        rows = [(name, name) for name in sizes]
     else:
         return []
     known = {"claude": CLAUDE, "codex": CODEX}.get(agent, {})
     return [{"id": ident, "title": title(ident), "about": known.get(family, ("", 0))[0],
-             "typical": known.get(family, ("", 0))[1], "recommended": family == RECOMMENDED.get(agent)}
+             "typical": known.get(family, ("", 0))[1], "recommended": family == RECOMMENDED.get(agent),
+             "size": sizes.get(ident, 0) if agent == "ollama" else 0}
             for family, ident in rows]
 
 

@@ -30,7 +30,8 @@ class Card(QFrame):
         if row["recommended"]:
             head.addWidget(label(t("Recommended"), "badge"))
         column.addLayout(head)
-        for text, name in ((t(row["about"]) if row["about"] else "", "muted"), (spending(row), "spent")):
+        for text, name in ((t(row["about"]) if row["about"] else "", "muted"), (spending(row), "spent"),
+                           (t("{} GB on disk, free to use", f"{row['size'] / 1e9:.1f}") if row["size"] else "", "muted")):
             if text:
                 column.addWidget(label(text, name))
 

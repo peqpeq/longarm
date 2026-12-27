@@ -3,7 +3,7 @@ from PyQt6.QtWidgets import QComboBox
 
 from remote import config
 from widgets import Section, store
-from agent_setup import AgentSetup
+from agent_setup import AgentSetup, running
 from agent_access import AgentAccess
 from model_cards import ModelCards
 from remote.models import ollama_models
@@ -64,5 +64,5 @@ class Assistant(Section):
             widget.setVisible(agent == "ollama")
         for widget in (self.command, self.command_caption):
             widget.setVisible(agent == "command")
-        if agent == "ollama" and not models:
+        if agent == "ollama" and not models and not running():
             self.about.setText(t(ABOUT[agent]) + " " + t("It is not answering now."))
