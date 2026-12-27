@@ -35,13 +35,22 @@ def vector(width, height, view_w, view_h, scale, dx, dy):
     return "\n".join(out + ["  </group>", "</vector>"]) + "\n"
 
 
-def svg():
-    paths = "".join(
+def paths():
+    return "".join(
         f'<path d="{p}" fill="{c}"/>' if w is None else
         f'<path d="{p}" fill="none" stroke="{c}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>'
         for p, c, w in SHAPES)
+
+
+def icon_svg():
+    """Square icon of the computer app: the art centred on a rounded dark tile."""
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="51 -59 640 640" width="256" height="256">'
+            f'<rect x="51" y="-59" width="640" height="640" rx="144" fill="#141119"/>{paths()}</svg>\n')
+
+
+def svg():
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="66 51 610 420" width="610" height="420">'
-            f'<rect x="66" y="51" width="610" height="420" fill="#141119"/>{paths}</svg>\n')
+            f'<rect x="66" y="51" width="610" height="420" fill="#141119"/>{paths()}</svg>\n')
 
 
 if __name__ == "__main__":
@@ -51,3 +60,4 @@ if __name__ == "__main__":
     (res / "ic_app_fg.xml").write_text(vector(108, 108, 108, 108, 0.1, 16.9, 27.9))
     (res / "logo.xml").write_text(vector(150, 103, 610, 420, 1, -66, -51))
     (art / "logo.svg").write_text(svg())
+    (art / "icon.svg").write_text(icon_svg())

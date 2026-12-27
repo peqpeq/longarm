@@ -1,69 +1,92 @@
 #!/usr/bin/env python3
 """longarm desktop app: two views, statistics with quick buttons and the settings."""
-import sys
+import re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "server"))
 
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import QByteArray, QSize, Qt, QTimer
 from PyQt6.QtGui import QFont, QFontDatabase, QIcon, QPixmap
-from PyQt6.QtWidgets import (QApplication, QButtonGroup, QHBoxLayout, QLabel, QPushButton, QStackedWidget, QVBoxLayout,
+from PyQt6.QtSvgWidgets import QSvgWidget
+from PyQt6.QtWidgets import (QApplication, QButtonGroup, QHBoxLayout, QPushButton, QStackedWidget, QVBoxLayout,
                              QWidget)
 
 import preferences, system
-from overview import Chats, Quick, Spending
-from widgets import STYLE, page
+from overview import Chats, Models, Quick, Spending
+from remote import config
+from widgets import STYLE, icon, label, page
 
-VIEWS = ("Статистика", "Настройки")
+VIEWS = (("stats", "Статистика"), ("settings", "Настройки"))
 
 
-def header():
-    """The mark and the lettering, as on top of the phone app."""
-    row = QHBoxLayout()
-    row.addStretch()
-    mark = QLabel()
-    mark.setPixmap(QIcon(str(ROOT / "art/logo.svg")).pixmap(36, 36))
-    word = QLabel()
-    word.setPixmap(QPixmap(str(ROOT / "app/res/drawable-nodpi/wordmark.png")).scaledToHeight(
-        24, Qt.TransformationMode.SmoothTransformation))
-    row.addWidget(mark)
-    row.addWidget(word)
-    row.addStretch()
-    return row
+class Sidebar(QWidget):
+    """The logo, the lettering of the banner, the two views and the state of the service."""
+
+    def __init__(self, open_view):
+        super().__init__()
+        self.setObjectName("side")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        self.setFixedWidth(232)
+        column = QVBoxLayout(self)
+        column.setContentsMargins(18, 26, 18, 20)
+        mark = QSvgWidget()
+        # the drawing without its dark rectangle, so that it sits on the sidebar
+        mark.load(QByteArray(re.sub("<rect x=\"66\"[^>]*/>", "", (ROOT / "art/logo.svg").read_text()).encode()))
+        mark.setStyleSheet("background: transparent;")
+        mark.setFixedSize(150, 103)
+        column.addWidget(mark, alignment=Qt.AlignmentFlag.AlignHCenter)
+        word = label()
+        word.setPixmap(QPixmap(str(ROOT / "app/res/drawable-nodpi/wordmark.png")).scaledToWidth(
+            170, Qt.TransformationMode.SmoothTransformation))
+        column.addWidget(word, alignment=Qt.AlignmentFlag.AlignHCenter)
+        slogan = label("Your PC. Within reach.", "muted")
+        slogan.setWordWrap(False)
+        column.addWidget(slogan, alignment=Qt.AlignmentFlag.AlignHCenter)
+        column.addSpacing(34)
+        group = QButtonGroup(self)
+        self.tabs = []
+        for n, (picture, name) in enumerate(VIEWS):
+            tab = QPushButton("  " + name)
+            tab.setObjectName("tab")
+            tab.setIcon(icon(picture))
+            tab.setIconSize(QSize(18, 18))
+            tab.setCheckable(True)
+            tab.setCursor(Qt.CursorShape.PointingHandCursor)
+            tab.clicked.connect(lambda _, n=n: open_view(n))
+            group.addButton(tab)
+            column.addWidget(tab)
+            self.tabs.append(tab)
+        column.addStretch()
+        self.state = label("", "muted")
+        column.addWidget(self.state)
+
+    def refresh(self):
+        active = system.active()
+        phone = ("телефон отключён" if system.blocked()
+                 else "телефон привязан" if Path(config.PHONE_KEY).exists() else "телефон не привязан")
+        self.state.setText(("● Служба работает" if active else "○ Служба остановлена") + "\n" + phone)
 
 
 class Window(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("longarm")
-        self.setWindowIcon(QIcon(str(ROOT / "art/logo.svg")))
-        self.live = [Quick(), Spending(), Chats()]
-        settings = preferences.sections()
-        self.live.append(settings[-1])
+        quick, spending, models, chats = Quick(), Spending(), Models(), Chats()
+        left, right = preferences.columns()
+        self.side = Sidebar(self.open)
+        self.live = [self.side, quick, spending, models, chats, right[-1]]
         self.stack = QStackedWidget()
-        self.stack.addWidget(page(*self.live[:3]))
-        self.stack.addWidget(page(*settings))
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 14, 0, 10)
-        outer.addLayout(header())
+        self.stack.addWidget(page("Статистика", quick, spending, ([models], [chats])))
+        self.stack.addWidget(page("Настройки", (left, right)))
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        outer.addWidget(self.side)
         outer.addWidget(self.stack, 1)
-        tabs = QHBoxLayout()
-        tabs.setContentsMargins(16, 0, 16, 0)
-        group = QButtonGroup(self)
-        self.tabs = []
-        for n, name in enumerate(VIEWS):
-            tab = QPushButton(name)
-            tab.setObjectName("tab")
-            tab.setCheckable(True)
-            tab.setCursor(Qt.CursorShape.PointingHandCursor)
-            tab.clicked.connect(lambda _, n=n: self.open(n))
-            group.addButton(tab)
-            tabs.addWidget(tab)
-            self.tabs.append(tab)
-        outer.addLayout(tabs)
         self.open(0)
-        self.resize(520, 860)
+        self.setMinimumSize(900, 600)
+        self.resize(1040, 720)
         self.refresh()
         timer = QTimer(self)
         timer.timeout.connect(self.refresh)
@@ -71,7 +94,7 @@ class Window(QWidget):
 
     def open(self, n):
         self.stack.setCurrentIndex(n)
-        self.tabs[n].setChecked(True)
+        self.side.tabs[n].setChecked(True)
 
     def refresh(self):
         for section in self.live:
@@ -82,6 +105,7 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("longarm")
     app.setDesktopFileName("longarm")
+    app.setWindowIcon(QIcon(str(ROOT / "art/icon.svg")))
     family = QFontDatabase.addApplicationFont(str(ROOT / "app/res/font/inter.ttf"))
     if family >= 0:
         app.setFont(QFont(QFontDatabase.applicationFontFamilies(family)[0]))
@@ -95,7 +119,7 @@ def main():
         def capture():
             for n, path in enumerate(sys.argv[2:4]):
                 window.open(n)
-                window.resize(520, max(window.stack.currentWidget().widget().sizeHint().height() + 120, 640))
+                window.resize(1040, max(window.stack.currentWidget().widget().sizeHint().height() + 4, 720))
                 app.processEvents()
                 window.grab().save(path)
             app.quit()

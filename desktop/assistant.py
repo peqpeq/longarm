@@ -24,7 +24,7 @@ def ollama_models():
 
 class Assistant(Section):
     def __init__(self):
-        super().__init__("Помощник в чате", rule=False)
+        super().__init__("Помощник в чате")
         values = config.settings()
         self.add(Segmented(AGENTS, values["agent"], self.choose))
         self.about = self.label("", "muted")

@@ -10,7 +10,7 @@ mkdir -p "$units" "$data/applications" "$data/icons/hicolor/scalable/apps" "$con
 chmod 700 "$config"
 [ -s "$config/token" ] || (umask 077; openssl rand -hex 32 > "$config/token")
 sed "s|@ROOT@|$root|" "$root/server/phone-remote.service" > "$units/phone-remote.service"
-cp "$root/art/logo.svg" "$data/icons/hicolor/scalable/apps/longarm.svg"
+cp "$root/art/icon.svg" "$data/icons/hicolor/scalable/apps/longarm.svg"
 cat > "$data/applications/longarm.desktop" <<ENTRY
 [Desktop Entry]
 Type=Application

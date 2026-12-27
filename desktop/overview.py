@@ -1,26 +1,23 @@
 """First view: quick buttons and the statistics of the assistant."""
-import os
-
-from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QVBoxLayout
+from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout
 
 import system
 from phone import AddPhone
-from remote import chats, config, usage
-from widgets import Chart, Section, button, clear, label, spaced
+from remote import chats, usage
+from widgets import Chart, Section, button, clear, icon, label, spaced, tile
 
 
 class Quick(Section):
     def __init__(self):
-        super().__init__("Быстрые действия", rule=False)
-        self.state = self.add(label("", "muted"))
-        grid = QGridLayout()
-        self.phone = button("Добавить телефон", lambda: AddPhone(self.window()).exec(), "tile")
-        self.block = button("", self.toggle_block, "tile")
-        self.power = button("", self.toggle_service, "tile")
-        self.restart = button("Перезапустить службу", lambda: self.act("restart"), "tile")
-        for n, made in enumerate((self.phone, self.block, self.power, self.restart)):
-            grid.addWidget(made, n // 2, n % 2)
-        self.column.addLayout(grid)
+        super().__init__("Быстрые действия")
+        self.phone = tile(lambda: AddPhone(self.window()).exec())
+        self.block = tile(self.toggle_block)
+        self.power = tile(self.toggle_service)
+        self.restart = tile(lambda: self.act("restart"))
+        self.row(self.phone, self.block, self.power, self.restart)
+        for made, name, text in ((self.phone, "add", "Добавить телефон"), (self.restart, "restart", "Перезапустить")):
+            made.setIcon(icon(name))
+            made.setText(text)
 
     def act(self, verb):
         system.service(verb)
@@ -35,34 +32,49 @@ class Quick(Section):
 
     def refresh(self):
         active, blocked = system.active(), system.blocked()
-        paired = os.path.exists(config.PHONE_KEY)
-        self.state.setText(("● Служба работает" if active else "○ Служба остановлена")
-                           + (" · телефон отключён" if blocked else " · телефон привязан" if paired else ""))
-        self.power.setText("Остановить службу" if active else "Запустить службу")
+        self.power.setIcon(icon("stop" if active else "start"))
+        self.power.setText("Остановить" if active else "Запустить")
+        self.block.setIcon(icon("on" if blocked else "shut"))
         self.block.setText("Подключить телефон" if blocked else "Отключить телефон")
-        self.block.setObjectName("primary" if blocked else "tile")
+        self.block.setObjectName("primary" if blocked else "")
         self.block.style().polish(self.block)
 
 
 class Spending(Section):
     def __init__(self):
-        super().__init__("Токены за сегодня")
-        self.today = self.add(label("0", "big"))
+        super().__init__("Токены")
+        numbers = QHBoxLayout()
+        self.values = []
+        for caption, name in (("сегодня", "accent"), ("за месяц", "big"), ("всего", "big")):
+            cell = QVBoxLayout()
+            cell.setSpacing(0)
+            value = label("0", name)
+            cell.addWidget(value)
+            cell.addWidget(label(caption, "muted"))
+            numbers.addLayout(cell, 1)
+            self.values.append(value)
+        self.column.addLayout(numbers)
         self.details = self.add(label("", "muted"))
         self.chart = self.add(Chart())
-        self.totals = self.add(label(""))
 
     def refresh(self):
         data = usage.summary()
-        today, month, total = data["today"], data["month"], data["total"]
-        self.today.setText(spaced(today["tokens"]))
-        self.details.setText(f"запросов помощнику: {today['requests']} · бесплатных команд: {today['quick']}"
-                             f" · ≈${today['cost']:.2f}")
+        for value, key in zip(self.values, ("today", "month", "total")):
+            value.setText(spaced(data[key]["tokens"]))
+        today = data["today"]
+        self.details.setText(f"Сегодня запросов помощнику: {today['requests']}, бесплатных команд: {today['quick']}. "
+                             f"За месяц ≈${data['month']['cost']:.2f}.")
         self.chart.show_days(data["days"])
-        lines = [f"За месяц: {spaced(month['tokens'])} (≈${month['cost']:.2f})",
-                 f"Всего: {spaced(total['tokens'])} (≈${total['cost']:.2f})"]
-        lines += [f"{name}: {spaced(tokens)}" for name, tokens in sorted(data["models"].items(), key=lambda m: -m[1])]
-        self.totals.setText("\n".join(lines))
+
+
+class Models(Section):
+    def __init__(self):
+        super().__init__("По моделям")
+        self.list = self.add(label("", "muted"))
+
+    def refresh(self):
+        models = sorted(usage.summary()["models"].items(), key=lambda m: -m[1])
+        self.list.setText("\n".join(f"{name}: {spaced(tokens)}" for name, tokens in models) or "Пока пусто.")
 
 
 class Chats(Section):

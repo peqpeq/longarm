@@ -18,7 +18,7 @@ class Card(Section):
     """One computer in the list."""
 
     def __init__(self, owner, index, computer):
-        super().__init__(computer.get("name") or "Новый компьютер", rule=False)
+        super().__init__(computer.get("name") or "Новый компьютер")
         self.index = index
         self.field("Название", computer.get("name", ""), lambda v: self.set("name", v))
         self.field("Адрес в Tailscale", computer.get("address", ""), lambda v: self.set("address", v), "100.x.y.z")

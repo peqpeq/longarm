@@ -1,39 +1,83 @@
 """The look of the phone app on the desktop: colours and the building blocks of the pages."""
-from PyQt6.QtCore import QRectF, Qt
-from PyQt6.QtGui import QColor, QFont, QPainter, QPen
-from PyQt6.QtWidgets import (QAbstractButton, QButtonGroup, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-                             QScrollArea, QVBoxLayout, QWidget)
+from PyQt6.QtCore import QByteArray, QRectF, QSize, Qt
+from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
+from PyQt6.QtSvg import QSvgRenderer
+from PyQt6.QtWidgets import (QAbstractButton, QButtonGroup, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+                             QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 from remote import config
 
 BG, TEXT, MUTED, ACCENT, PICKED = "#141119", "#EDEAF5", "#8A8699", "#7C4DFF", "rgba(124,77,255,61)"
-OUTLINE = "rgba(237,234,245,61)"
+OUTLINE = "rgba(237,234,245,46)"
+SIDE = "#0F0D14"
+
+# line icons drawn like the logo: thick strokes with round ends, on a 24x24 grid
+ICONS = {
+    "add": '<rect x="5" y="3" width="11" height="18" rx="3"/><path d="M19 8v6M16 11h6"/>',
+    "shut": '<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M3 3l18 18"/>',
+    "on": '<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M11 17h2"/>',
+    "stop": '<path d="M12 3v8"/><path d="M7 6a8 8 0 1 0 10 0"/>',
+    "start": '<path d="M8 5l11 7-11 7z"/>',
+    "restart": '<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M19 3v4h-4"/>',
+    "stats": '<path d="M5 20v-7M12 20V5M19 20v-10"/>',
+    "settings": '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+}
 
 STYLE = f"""
 QWidget {{ background: {BG}; color: {TEXT}; font-size: 14px; }}
 QLabel {{ background: transparent; }}
 QLabel#muted {{ color: {MUTED}; }}
-QLabel#section {{ color: {ACCENT}; font-size: 13px; font-weight: 700; margin: 4px 0 6px 0; }}
-QLabel#big {{ font-size: 40px; font-weight: 700; }}
+QLabel#title {{ font-size: 28px; font-weight: 700; }}
+QLabel#section {{ color: {ACCENT}; font-size: 13px; font-weight: 700; margin: 14px 0 6px 0; }}
+QLabel#big {{ font-size: 36px; font-weight: 700; }}
+QLabel#accent {{ font-size: 36px; font-weight: 700; color: {ACCENT}; }}
 QLabel#code {{ font-size: 44px; font-weight: 700; letter-spacing: 6px; }}
-QFrame#rule {{ background: rgba(255,255,255,20); max-height: 1px; margin: 12px 0 8px 0; }}
-QPushButton {{ border: 1.5px solid {OUTLINE}; border-radius: 19px; padding: 9px 16px; font-weight: 500; }}
+QWidget#side, QWidget#side QLabel {{ background: {SIDE}; }}
+QPushButton {{ border: 2px solid {OUTLINE}; border-radius: 16px; padding: 8px 16px; min-height: 18px; font-weight: 600; }}
 QPushButton:hover {{ border-color: {ACCENT}; }}
 QPushButton:checked, QPushButton#primary {{ background: {ACCENT}; border-color: {ACCENT}; }}
-QPushButton#tile {{ border-radius: 18px; padding: 18px 10px; }}
-QPushButton#tab {{ border: none; border-radius: 15px; padding: 8px; color: {MUTED}; }}
+QPushButton#tab {{ background: transparent; border: none; border-radius: 14px; padding: 11px 16px; color: {MUTED};
+                  text-align: left; }}
+QPushButton#tab:hover {{ color: {TEXT}; }}
 QPushButton#tab:checked {{ background: {PICKED}; color: {TEXT}; }}
 QPushButton#close {{ border: none; padding: 4px 8px; color: {MUTED}; }}
-QLineEdit, QComboBox {{ border: 1.5px solid {OUTLINE}; border-radius: 18px; padding: 8px 14px; }}
+QToolButton {{ border: 2px solid {OUTLINE}; border-radius: 22px; padding: 16px 6px 12px 6px; font-size: 13px;
+               font-weight: 600; }}
+QToolButton:hover {{ border-color: {ACCENT}; background: rgba(124,77,255,24); }}
+QToolButton#primary {{ background: {ACCENT}; border-color: {ACCENT}; }}
+QLineEdit, QComboBox {{ border: 2px solid {OUTLINE}; border-radius: 16px; padding: 7px 14px; min-height: 20px; }}
 QLineEdit:focus, QComboBox:hover {{ border-color: {ACCENT}; }}
 QComboBox::drop-down {{ border: none; width: 28px; }}
 QComboBox QAbstractItemView {{ border: 1px solid {OUTLINE}; selection-background-color: {ACCENT}; outline: none; }}
 QScrollArea {{ border: none; }}
 QScrollBar:vertical {{ width: 8px; background: transparent; }}
-QScrollBar::handle:vertical {{ background: rgba(237,234,245,60); border-radius: 4px; min-height: 30px; }}
+QScrollBar::handle:vertical {{ background: rgba(237,234,245,50); border-radius: 4px; min-height: 30px; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical, QScrollBar::add-page:vertical,
 QScrollBar::sub-page:vertical {{ height: 0; background: none; }}
 """
+
+
+def icon(name, color=TEXT, size=64):
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" '
+           f'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{ICONS[name]}</svg>')
+    picture = QPixmap(size, size)
+    picture.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(picture)
+    QSvgRenderer(QByteArray(svg.encode())).render(painter)
+    painter.end()
+    return QIcon(picture)
+
+
+def tile(action):
+    """A large square button: icon above its caption."""
+    made = QToolButton()
+    made.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+    made.setIconSize(QSize(30, 30))
+    made.setMinimumHeight(96)
+    made.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+    made.setCursor(Qt.CursorShape.PointingHandCursor)
+    made.clicked.connect(lambda _: action())
+    return made
 
 
 def store(key, value):
@@ -73,17 +117,10 @@ def clear(layout):
 class Section(QWidget):
     """A block with a small purple heading."""
 
-    def __init__(self, title, rule=True):
+    def __init__(self, title):
         super().__init__()
         self.column = QVBoxLayout(self)
         self.column.setContentsMargins(0, 0, 0, 0)
-        if rule:
-            line = QFrame()
-            line.setObjectName("rule")
-            line.setFixedHeight(21)
-            line.setStyleSheet("background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0.55 transparent, "
-                               "stop:0.56 rgba(255,255,255,22), stop:0.62 transparent); margin: 0;")
-            self.column.addWidget(line)
         self.title = self.label(title, "section")
 
     def add(self, widget):
@@ -196,13 +233,25 @@ class Chart(QWidget):
             painter.drawText(QRectF(n * step, height + 3, step, 15), Qt.AlignmentFlag.AlignCenter, day["date"][8:])
 
 
-def page(*sections):
-    """A scrollable page made of sections."""
+def page(title, *rows):
+    """A scrollable view: a title, then rows; a row is one section or a list of columns of sections."""
     body = QWidget()
     column = QVBoxLayout(body)
-    column.setContentsMargins(24, 6, 24, 18)
-    for section in sections:
-        column.addWidget(section)
+    column.setContentsMargins(32, 22, 32, 24)
+    column.addWidget(label(title, "title"))
+    for row in rows:
+        if isinstance(row, QWidget):
+            column.addWidget(row)
+            continue
+        columns = QHBoxLayout()
+        columns.setSpacing(36)
+        for sections in row:
+            stack = QVBoxLayout()
+            for section in sections:
+                stack.addWidget(section)
+            stack.addStretch()
+            columns.addLayout(stack, 1)
+        column.addLayout(columns)
     column.addStretch()
     area = QScrollArea()
     area.setWidgetResizable(True)

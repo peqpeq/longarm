@@ -27,7 +27,7 @@ class Permissions(Section):
         values = config.settings()
         for feature, text in FEATURES.items():
             self.add(Switch(text, values["allow"][feature], lambda on, feature=feature: self.allow(feature, on)))
-        self.add(Switch("Показывать текст уведомлений, а не только от кого", values["notify_text"],
+        self.add(Switch("Показывать текст уведомлений", values["notify_text"],
                         lambda on: store("notify_text", on)))
         self.downloads = self.field("Куда складывать файлы с телефона", values["downloads"],
                                     lambda v: store("downloads", v))
@@ -68,5 +68,6 @@ class Access(Section):
         self.unpair.setEnabled(os.path.exists(config.PHONE_KEY))
 
 
-def sections():
-    return [Assistant(), Permissions(), Computers(), Access()]
+def columns():
+    """The two columns of the settings view."""
+    return [Assistant(), Permissions()], [Computers(), Access()]
