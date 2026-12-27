@@ -2,6 +2,9 @@ package ee.nikita.remote;
 
 import android.app.Dialog;
 import android.content.Context;
+import android.graphics.Typeface;
+import android.graphics.fonts.Font;
+import android.graphics.fonts.FontFamily;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.view.*;
@@ -36,11 +39,27 @@ final class Ui {
         return i;
     }
 
-    /** Every text in the app uses Inter, the typeface of the banner. */
+    private static final android.util.SparseArray<Typeface> FACES = new android.util.SparseArray<>();
+
+    /** Space Grotesk, the typeface of the logo; Onest steps in for Cyrillic, which it does not have. */
     <T extends TextView> T font(T view, int weight) {
-        view.setTypeface(context.getResources().getFont(R.font.inter));
-        view.setFontVariationSettings("'wght' " + weight);
+        Typeface face = FACES.get(weight);
+        if (face == null) {
+            try {
+                face = new Typeface.CustomFallbackBuilder(family(R.font.space_grotesk, weight))
+                    .addCustomFallback(family(R.font.onest, weight)).build();
+            } catch (java.io.IOException e) {
+                face = Typeface.DEFAULT;
+            }
+            FACES.put(weight, face);
+        }
+        view.setTypeface(face);
         return view;
+    }
+
+    private FontFamily family(int resource, int weight) throws java.io.IOException {
+        return new FontFamily.Builder(new Font.Builder(context.getResources(), resource)
+            .setFontVariationSettings("'wght' " + weight).setWeight(weight).build()).build();
     }
 
     TextView text(String s, int size, int color) {

@@ -111,4 +111,5 @@ through adding my phone. Ask me before every command that needs sudo, and do not
 
 ## License
 
-[MIT](LICENSE). The app uses the [Inter](https://rsms.me/inter/) typeface ([license](app/OFL-Inter.txt)).
+[MIT](LICENSE). The apps use the [Space Grotesk](https://github.com/floriankarsten/space-grotesk) ([license](app/OFL-SpaceGrotesk.txt))
+and [Onest](https://github.com/googlefonts/onest) ([license](app/OFL-Onest.txt)) typefaces.

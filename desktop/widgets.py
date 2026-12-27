@@ -1,5 +1,5 @@
 """The look of the phone app on the desktop: colours and the building blocks of the pages."""
-from PyQt6.QtCore import QByteArray, QRectF, QSize, Qt
+from PyQt6.QtCore import QByteArray, QEvent, QObject, QRectF, QSize, Qt
 from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtWidgets import (QAbstractButton, QButtonGroup, QHBoxLayout, QLabel, QLineEdit, QPushButton,
@@ -78,6 +78,17 @@ def tile(action):
     made.setCursor(Qt.CursorShape.PointingHandCursor)
     made.clicked.connect(lambda _: action())
     return made
+
+
+class Weights(QObject):
+    """Variable fonts: Qt picks the weight of Space Grotesk only when the axis is set on each widget."""
+
+    def eventFilter(self, widget, event):
+        if event.type() in (QEvent.Type.Polish, QEvent.Type.StyleChange) and isinstance(widget, QWidget):
+            font = widget.font()
+            font.setVariableAxis(QFont.Tag(b"wght"), float(font.weight()))
+            widget.setFont(font)
+        return False
 
 
 def store(key, value):

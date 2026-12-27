@@ -1,5 +1,6 @@
 """First view: quick buttons and the statistics of the assistant."""
-from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout
+from PyQt6.QtCore import QEvent
+from PyQt6.QtWidgets import QApplication, QHBoxLayout, QVBoxLayout
 
 import system
 from phone import AddPhone
@@ -36,8 +37,11 @@ class Quick(Section):
         self.power.setText("Остановить" if active else "Запустить")
         self.block.setIcon(icon("on" if blocked else "shut"))
         self.block.setText("Подключить телефон" if blocked else "Отключить телефон")
-        self.block.setObjectName("primary" if blocked else "")
-        self.block.style().polish(self.block)
+        name = "primary" if blocked else ""
+        if name != self.block.objectName():       # restyle only on a change: polishing resets the font weight
+            self.block.setObjectName(name)
+            self.block.style().polish(self.block)
+            QApplication.sendEvent(self.block, QEvent(QEvent.Type.StyleChange))
 
 
 class Spending(Section):

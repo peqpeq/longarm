@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (QApplication, QButtonGroup, QHBoxLayout, QPushButto
 import preferences, system
 from overview import Chats, Models, Quick, Spending
 from remote import config
-from widgets import STYLE, icon, label, page
+from widgets import STYLE, Weights, icon, label, page
 
 VIEWS = (("stats", "Статистика"), ("settings", "Настройки"))
 
@@ -106,9 +106,14 @@ def main():
     app.setApplicationName("longarm")
     app.setDesktopFileName("longarm")
     app.setWindowIcon(QIcon(str(ROOT / "art/icon.svg")))
-    family = QFontDatabase.addApplicationFont(str(ROOT / "app/res/font/inter.ttf"))
-    if family >= 0:
-        app.setFont(QFont(QFontDatabase.applicationFontFamilies(family)[0]))
+    # Space Grotesk is the typeface of the logo; Onest steps in for Cyrillic
+    for name in ("space_grotesk", "onest"):
+        QFontDatabase.addApplicationFont(str(ROOT / f"app/res/font/{name}.ttf"))
+    font = QFont()
+    font.setFamilies(["Space Grotesk", "Onest"])
+    app.setFont(font)
+    weights = Weights(app)
+    app.installEventFilter(weights)
     app.setStyleSheet(STYLE)
     shot = sys.argv[1] == "--screenshot" if len(sys.argv) > 2 else False     # used for the README
     if not shot:
